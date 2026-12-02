@@ -1,7 +1,8 @@
 // LIFE/OS — reminders: the engine. js/app.js starts it once (startReminders()).
 //
-// It reads tasks (tasksApi) and calendar events (calendar.store.js) and never writes them, except
-// when you ask it to from a reminder (Done on a task, which goes through tasksApi.complete). It
+// It reads tasks (tasksApi), calendar events (calendar.store.js) and Finance's To pay back
+// checklist (financeApi) and never writes them, except when you ask it to from a reminder (Done on
+// a task, which goes through tasksApi.complete; Paid on something to pay back, financeApi.payBack). It
 // plans the next PLAN_DAYS days of moments (js/reminders.plan.js: every reminder of every open
 // task with a date and every event date, repeats expanded), keeps one timer for the next one and
 // plans again on any change of tasks, events or Settings → Reminders, when the window comes back,
@@ -65,6 +66,7 @@ const TEST_DELAY_MS = 4000;
 
 let tasksApi = null;
 let calendarApi = null;
+let financeApi = null;
 let getEvents = () => [];
 let started = false;
 let timer = 0;
@@ -177,14 +179,21 @@ function snapshotData() {
   } catch (err) {
     console.error('[reminders] events unavailable', err);
   }
-  return { tasks, events };
+  let paybacks = [];
+  try {
+    // (with the sum as Finance writes it, for the line under the name)
+    paybacks = (financeApi?.paybacks() ?? []).map((p) => ({ ...p, amountText: p.amount ? financeApi.money(p.amount, p.currency) : '' }));
+  } catch (err) {
+    console.error('[reminders] to pay back unavailable', err);
+  }
+  return { tasks, events, paybacks };
 }
 
 /** Every moment from the missed window to PLAN_DAYS ahead, as things are now. */
 function plan(at = now()) {
   const s = reminderSettings();
-  const { tasks, events } = snapshotData();
-  return planMoments({ tasks, events, settings: s, snoozes: loadSnoozes(at), from: at - MISSED_WINDOW_MS, to: at + PLAN_DAYS * DAY_MS });
+  const { tasks, events, paybacks } = snapshotData();
+  return planMoments({ tasks, events, paybacks, settings: s, snoozes: loadSnoozes(at), from: at - MISSED_WINDOW_MS, to: at + PLAN_DAYS * DAY_MS });
 }
 
 /** Plan soon (changes come in bursts: a drag, a sync): one check for all of them. */
@@ -232,7 +241,7 @@ async function check() {
     // (js/native.js; nothing on the web)
     scheduleNative(
       'reminders',
-      moments.filter((m) => m.at > at && !isFired(log.keys, m)).map((m) => ({ key: m.key, at: m.at, title: m.title, body: describeMoment(m, m.at), route: m.kind === 'event' ? '#/calendar' : '#/tasks' })),
+      moments.filter((m) => m.at > at && !isFired(log.keys, m)).map((m) => ({ key: m.key, at: m.at, title: m.title, body: describeMoment(m, m.at), route: routeOf(m) })),
     );
     const { fire, missed, next } = sortOut(moments, { fired: log.keys, now: at, since: log.since });
     refreshCards(at);
@@ -277,7 +286,7 @@ export async function askPermission() {
 }
 
 const iconUrl = () => new URL('icons/icon-192.png', document.baseURI).href;
-const routeOf = (target) => (target?.kind === 'event' ? '#/calendar' : target?.kind === 'task' ? '#/tasks' : '#/home');
+const routeOf = (target) => (target?.kind === 'event' ? '#/calendar' : target?.kind === 'task' ? '#/tasks' : target?.kind === 'payback' ? '#/finance' : '#/home');
 
 /** What a notification click or button needs to act on the reminder (a plain object: it goes through the worker). */
 function noticeData(m, { test = false } = {}) {
@@ -335,6 +344,7 @@ function fireNow(moments, at) {
   for (const m of singles) {
     const actions = [{ action: 'snooze', title: `Snooze ${SNOOZE_MINUTES} min` }];
     if (m.kind === 'task') actions.push({ action: 'done', title: 'Done' });
+    if (m.kind === 'payback') actions.push({ action: 'done', title: 'Paid' });
     showNotice(m.title, { body: describeMoment(m, at), tag: baseKey(m.key), data: noticeData(m), silent, actions });
   }
   if (group) {
@@ -394,7 +404,12 @@ function addCard(m) {
             removeCard(m.key);
             tasksApi?.complete(m.id, true);
           }, { aria: `Mark ${name} as done` })
-        : null,
+        : m.kind === 'payback'
+          ? cardButton('Paid', () => {
+              removeCard(m.key);
+              financeApi?.payBack(m.id);
+            }, { aria: `Mark ${name} as paid` })
+          : null,
     ),
     h('button', { type: 'button', class: 'rm-card-x', 'aria-label': `Close the reminder for ${name}`, title: 'Close', onClick: () => removeCard(m.key) }, icon('x', { size: 13 })),
   );
@@ -560,6 +575,8 @@ export function openTarget(target) {
     calendarApi?.open(target.day, 'day');
   } else if (target.kind === 'task') {
     if (!tasksApi?.reveal(target.id, { page: true })) toast('That task no longer exists.');
+  } else if (target.kind === 'payback') {
+    if (!financeApi?.revealPayback(target.id)) toast('That item is no longer on To pay back.');
   }
 }
 
@@ -594,12 +611,13 @@ function momentFrom(data) {
   const occurrence = parts[parts.length - 2];
   const kind = parts[0];
   const id = parts.slice(1, -2).join(':');
-  if (!Number.isFinite(before) || !['task', 'event'].includes(kind)) return null;
+  if (!Number.isFinite(before) || !['task', 'event', 'payback'].includes(kind)) return null;
   return { key, kind, id, occurrence, before, sound: null, title: titleOf({ kind, id }) };
 }
 
 function titleOf({ kind, id }) {
   if (kind === 'task') return tasksApi?.getItems().find((t) => t.id === id)?.title ?? 'Task';
+  if (kind === 'payback') return `Pay back: ${financeApi?.paybacks().find((p) => p.id === id)?.name ?? 'an item'}`;
   return getEvents().find((e) => e.id === id)?.title ?? 'Event';
 }
 
@@ -616,7 +634,10 @@ function handleAction(act, data) {
     if (m) snooze(m);
   } else if (act === 'done') {
     const id = data?.target?.id ?? data?.moment?.id;
-    if (id && !tasksApi?.complete(id, true)) toast('That task is already done.');
+    const kind = data?.target?.kind ?? data?.moment?.kind;
+    if (kind === 'payback') {
+      if (id && !financeApi?.payBack(id)) toast('That one is already paid.');
+    } else if (id && !tasksApi?.complete(id, true)) toast('That task is already done.');
   } else {
     openTarget(data?.target ?? null);
   }
@@ -671,7 +692,8 @@ function takeStartQuery() {
 /** Start the engine (js/app.js, once, after the pages are loaded). */
 export async function startReminders() {
   if (started) return;
-  const [tasksMod, storeMod, calMod] = await Promise.allSettled([import('./features/tasks.js'), import('./features/calendar.store.js'), import('./features/calendar.js')]);
+  const [tasksMod, storeMod, calMod, finMod] = await Promise.allSettled([import('./features/tasks.js'), import('./features/calendar.store.js'), import('./features/calendar.js'), import('./features/finance.js')]);
+  financeApi = finMod.status === 'fulfilled' ? finMod.value.financeApi : null;
   tasksApi = tasksMod.status === 'fulfilled' ? tasksMod.value.tasksApi : null;
   if (storeMod.status === 'fulfilled') getEvents = storeMod.value.getEvents;
   calendarApi = calMod.status === 'fulfilled' ? calMod.value.calendarApi : null;
@@ -684,6 +706,7 @@ export async function startReminders() {
 
   tasksApi?.subscribe(soon);
   if (storeMod.status === 'fulfilled') storeMod.value.subscribeCalendar(soon);
+  financeApi?.subscribe(soon);
   let seen = JSON.stringify(settings.get()?.reminders ?? null);
   settings.subscribe((s) => {
     const next = JSON.stringify(s?.reminders ?? null);

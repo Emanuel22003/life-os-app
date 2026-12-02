@@ -1002,17 +1002,21 @@ export function nextPayback(list) {
 }
 
 /**
- * A row's line about its day: { text, state }. state: 'late' | 'soon' (today or within 3 days) |
- * 'later' | 'none' (no day).
- * 'Pay by Fri 4 Dec' · 'Pay today' · 'Pay by tomorrow' · 'In 3 days · Fri 4 Dec' · '2 days late · Mon 30 Nov'
+ * A row's countdown to its day: { count, day, text, state }. state: 'late' | 'soon' (today or
+ * within 3 days) | 'later' | 'none' (no day).
+ *   count  '18 days left' · '1 day left' · 'Today' · '2 days late' ('' without a day)
+ *   day    'Sun 20 Dec' ('' without a day)
+ *   text   both in one line: '18 days left · Sun 20 Dec' · 'Pay today' · 'No day set'
  */
 export function paybackWhen(item, today) {
   const n = paybackInDays(item, today);
-  if (n === null) return { text: 'No day set', state: 'none' };
+  if (n === null) return { count: '', day: '', text: 'No day set', state: 'none' };
   const day = formatDay(item.due);
-  if (n < 0) return { text: `${-n === 1 ? '1 day' : `${-n} days`} late · ${day}`, state: 'late' };
-  if (n === 0) return { text: 'Pay today', state: 'soon' };
-  if (n === 1) return { text: 'Pay by tomorrow', state: 'soon' };
-  if (n <= 7) return { text: `In ${n} days · ${day}`, state: n <= 3 ? 'soon' : 'later' };
-  return { text: `Pay by ${day}`, state: 'later' };
+  if (n < 0) {
+    const count = `${-n === 1 ? '1 day' : `${-n} days`} late`;
+    return { count, day, text: `${count} · ${day}`, state: 'late' };
+  }
+  if (n === 0) return { count: 'Today', day, text: 'Pay today', state: 'soon' };
+  const count = n === 1 ? '1 day left' : `${n} days left`;
+  return { count, day, text: `${count} · ${day}`, state: n <= 3 ? 'soon' : 'later' };
 }

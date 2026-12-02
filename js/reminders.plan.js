@@ -3,13 +3,16 @@
 // tools/tests/reminders.plan.test.js runs it in JavaScriptCore.
 //
 // A moment is one reminder of one item (or one date of a repeating event), ready to fire:
-//   { key, at, before, sound, kind: 'task' | 'event', id, occurrence, anchor, title, location,
-//     timed, time, end }
+//   { key, at, before, sound, kind: 'task' | 'event' | 'payback', id, occurrence, anchor, title,
+//     location, timed, time, end }
 //   key         remindersFor's key (`event:<id>:<date>:<before>`; a snoozed one adds `~<at>`)
 //   at          when it fires (ms); anchor: the moment it counts back from (ms)
 //   occurrence  the event's date ('YYYY-MM-DD') or the task's due date
 //   timed       the item has a time of day (else: all day, at the all-day time)
 //   end         an event's end (ms), so a missed one stops counting once it is long over
+// A 'payback' is something on Finance's To pay back checklist with a day to pay it by: it has no
+// reminder list of its own, it reminds at the all-day time PAYBACK_BEFORE days before, on the
+// day, and after it while it isn't ticked (a negative `before`: that long after the day).
 //
 // The engine keeps, on this device only (localStorage, never synced):
 //   fired    { since, keys: { [key]: firedAtMs } }: what this device already showed, and since
@@ -27,6 +30,9 @@ export const FIRED_KEEP_MS = 30 * 24 * 3600_000; // the fired log forgets after 
 export const EVENT_GRACE_MS = 3600_000; // an event over for longer than this: its missed reminders go quietly
 export const SNOOZE_MINUTES = 10;
 export const GROUP_AT = 4; // this many at once: one notification for all of them
+// To pay back, in minutes before the day (at the all-day time): 3 days and 1 day before, on the
+// day, then 1, 3 and 7 days late
+export const PAYBACK_BEFORE = Object.freeze([4320, 1440, 0, -1440, -4320, -10080]);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const keyOf = (ms) => dateKey(new Date(ms));
@@ -72,16 +78,46 @@ function taskMoments(t, s) {
 }
 
 /**
- * Every moment that fires in [from, to) (ms), oldest first: tasks not done with a due date, and
- * calendar events (each date of a repeating one, its removed dates and end respected).
+ * The moments of one thing to pay back (none once it is ticked, or without a day). None from
+ * before it was last changed: added today with its day tomorrow, yesterday's "3 days before"
+ * and this morning's "1 day before" were never missed.
+ */
+function paybackMoments(p, s) {
+  if (!isObject(p) || p.paid || typeof p.id !== 'string' || !p.id || !p.due) return [];
+  const anchor = localMs(p.due, s.allDayTime);
+  if (anchor === null) return [];
+  const since = Number.isFinite(p.updatedAt) ? p.updatedAt : 0;
+  return PAYBACK_BEFORE.map((before) => ({
+    key: `payback:${p.id}:${p.due}:${before}`,
+    at: anchor - before * 60_000,
+    before,
+    sound: s.sound,
+    kind: 'payback',
+    id: p.id,
+    occurrence: p.due,
+    anchor,
+    title: `Pay back: ${p.name || 'Untitled'}`,
+    // (the sum, as the engine wrote it: it shows last in the line under the name)
+    location: typeof p.amountText === 'string' ? p.amountText : '',
+    timed: false,
+    time: null,
+    end: null,
+  })).filter((m) => m.at >= since);
+}
+
+/**
+ * Every moment that fires in [from, to) (ms), oldest first: tasks not done with a due date,
+ * calendar events (each date of a repeating one, its removed dates and end respected), and what
+ * is left on Finance's To pay back checklist with a day.
  * Snoozes in that window come in too, under their own keys, while their reminder still exists
  * (a task done meanwhile, a deleted event or a removed reminder drops its snooze).
  */
-export function planMoments({ tasks = [], events = [], settings, snoozes = [], from, to }) {
+export function planMoments({ tasks = [], events = [], paybacks = [], settings, snoozes = [], from, to }) {
   const s = normalizeSettings(settings);
   const out = [];
   const inWindow = (m) => m.at >= from && m.at < to;
   for (const t of Array.isArray(tasks) ? tasks : []) for (const m of taskMoments(t, s)) if (inWindow(m)) out.push(m);
+  for (const p of Array.isArray(paybacks) ? paybacks : []) for (const m of paybackMoments(p, s)) if (inWindow(m)) out.push(m);
   const fromKey = keyOf(from);
   for (const ev of Array.isArray(events) ? events : []) {
     if (!isObject(ev)) continue;
@@ -96,14 +132,14 @@ export function planMoments({ tasks = [], events = [], settings, snoozes = [], f
   }
   for (const sn of Array.isArray(snoozes) ? snoozes : []) {
     if (!isObject(sn) || !(sn.at >= from && sn.at < to)) continue;
-    const m = snoozedMoment(sn, { tasks, events, settings: s });
+    const m = snoozedMoment(sn, { tasks, events, paybacks, settings: s });
     if (m) out.push(m);
   }
   return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
 /** A snooze as a moment, from the item as it is now; null when its reminder is gone. */
-export function snoozedMoment(sn, { tasks = [], events = [], settings } = {}) {
+export function snoozedMoment(sn, { tasks = [], events = [], paybacks = [], settings } = {}) {
   const s = normalizeSettings(settings);
   let moments = [];
   if (sn.kind === 'task') {
@@ -112,6 +148,10 @@ export function snoozedMoment(sn, { tasks = [], events = [], settings } = {}) {
     const ev = (events ?? []).find((e) => isObject(e) && e.id === sn.id);
     const o = ev ? occurrenceOf(ev, sn.occurrence) : null;
     if (o) moments = eventMoments(ev, o, s);
+  } else if (sn.kind === 'payback') {
+    // (a snooze outlives the "not before it was changed" rule: the reminder did ring)
+    const p = (paybacks ?? []).find((x) => isObject(x) && x.id === sn.id);
+    moments = p ? paybackMoments({ ...p, updatedAt: 0 }, s) : [];
   }
   const m = moments.find((x) => x.key === sn.base);
   return m ? { ...m, key: sn.key, at: sn.at, sound: typeof sn.sound === 'string' ? sn.sound : m.sound, snoozed: true } : null;
@@ -209,7 +249,8 @@ function dayWord(key, today) {
 
 /**
  * A notification's line under the item's name: 'In 1 hour · 14:00 · Office', 'Now · 09:00',
- * 'Tomorrow at 09:30', '5 minutes ago · 14:00', 'Due today', 'Tomorrow · all day'.
+ * 'Tomorrow at 09:30', '5 minutes ago · 14:00', 'Due today', 'Tomorrow · all day',
+ * '3 days left · pay by Fri 4 Dec · kr 499' (to pay back).
  */
 export function describeMoment(m, now) {
   const today = keyOf(now);
@@ -221,6 +262,12 @@ export function describeMoment(m, now) {
     else if (d > 0 && d < 2 * 3600_000) parts.push(`In ${span(d)}`, m.time);
     else if (d < 0 && d > -2 * 3600_000) parts.push(`${span(-d)} ago`, m.time);
     else parts.push(`${dayWord(day, today)} at ${m.time}`);
+  } else if (m.kind === 'payback') {
+    const n = diffDays(today, day);
+    if (n === 0) parts.push('Pay it back today');
+    else if (n === 1) parts.push('1 day left', 'pay by tomorrow');
+    else if (n > 1) parts.push(`${n} days left`, `pay by ${formatDay(day)}`);
+    else parts.push(`${n === -1 ? '1 day' : `${-n} days`} late`, `was due ${formatDay(day)}`);
   } else if (m.kind === 'task') {
     const n = diffDays(today, day);
     if (n === 0) parts.push('Due today');
@@ -258,9 +305,10 @@ export function groupForFiring(moments, groupAt = GROUP_AT) {
   return { singles: [], group: { title: `${moments.length} reminders`, body: rest > 0 ? `${shown} and ${rest} more` : shown, moments } };
 }
 
-/** Where a click on a reminder takes you: an event's day in the Calendar, or the task's page. */
+/** Where a click on a reminder takes you: an event's day in the Calendar, the task's page, or the item on Finance's To pay back. */
 export function targetOf(m) {
-  return m.kind === 'event' ? { kind: 'event', id: m.id, day: m.occurrence } : { kind: 'task', id: m.id, day: m.occurrence };
+  const kind = m.kind === 'event' || m.kind === 'payback' ? m.kind : 'task';
+  return { kind, id: m.id, day: m.occurrence };
 }
 
 /**
@@ -289,7 +337,7 @@ export function readReminderQuery(search) {
   const act = q.get('reminder');
   const kind = q.get('kind');
   const id = q.get('id');
-  if (!['open', 'snooze', 'done'].includes(act) || !['task', 'event'].includes(kind) || !id) return null;
+  if (!['open', 'snooze', 'done'].includes(act) || !['task', 'event', 'payback'].includes(kind) || !id) return null;
   const day = q.get('day') ?? '';
   return { act, kind, id, day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '', key: q.get('key') ?? '' };
 }

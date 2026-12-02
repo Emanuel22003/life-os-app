@@ -9,6 +9,7 @@ import { h, icon, registerIcon, pageHeader, emptyState, dropdown, dismissTip, ti
 import { createStore } from '../store.js';
 import { registerContextProvider } from '../contextmenu.js';
 import * as F from './finance.logic.js';
+import { reminderSettings } from '../reminders.ui.js';
 
 // The wallet icon is registered by the shell (js/app.js), 'external' by js/sync.panel.js;
 // 'briefcase' and 'coins' (an account's kind) are in the shared set (js/icons.js)
@@ -694,6 +695,26 @@ function clearPaid() {
   toast(`${plural(gone.length, 'paid item')} cleared.`, {
     action: { label: 'Undo', onClick: () => setPaybacks((list) => [...list, ...gone.filter((g) => !list.some((x) => x.id === g.id))]) },
   });
+}
+
+/** Open Finance on one item of the checklist (from its reminder): in view, the keyboard on it, lit for a moment. */
+function revealPayback(id) {
+  const p = findPayback(id);
+  if (!p) return false;
+  if (p.paid && !getState().view.showPaid) setView({ showPaid: true });
+  if (!location.hash.startsWith('#/finance')) location.hash = '#/finance';
+  let tries = 0;
+  const look = () => {
+    const rowEl = document.querySelector(`.fn-root [data-pay="${CSS.escape(id)}"]`);
+    if (rowEl?.offsetParent) {
+      rowEl.scrollIntoView({ block: 'center' });
+      rowEl.querySelector('.fn-pay-main')?.focus({ preventScroll: true });
+      rowEl.classList.add('is-shown');
+      setTimeout(() => rowEl.classList.remove('is-shown'), 2400);
+    } else if (++tries < 60) setTimeout(look, 50);
+  };
+  look();
+  return true;
 }
 
 function paybackTarget(rowEl) {
@@ -1624,7 +1645,12 @@ function paybackPanel() {
         'button',
         { type: 'button', class: 'fn-pay-main', title: 'Change it', onClick: () => openPaybackEditor(p.id) },
         h('span', { class: 'fn-pay-name' }, p.name),
-        h('span', { class: 'fn-pay-when' }, p.paid ? `Paid ${formatDay(dateKey(new Date(p.paidAt ?? Date.now())))}` : when.text),
+        // The countdown ('18 days left', 'Today', '2 days late') as a tag, then the day
+        p.paid
+          ? h('span', { class: 'fn-pay-when' }, `Paid ${formatDay(dateKey(new Date(p.paidAt ?? Date.now())))}`)
+          : when.count
+            ? h('span', { class: 'fn-pay-when' }, h('span', { class: ['tag', 'fn-pay-count', (when.state === 'late' || when.state === 'soon') && 'tag--solid'] }, when.count), h('span', { class: 'fn-pay-day' }, when.day))
+            : h('span', { class: 'fn-pay-when' }, when.text),
       ),
       h('span', { class: 'fn-pay-amount tnum' }, p.amount ? money(p.amount, p.currency) : '—'),
     );
@@ -1642,6 +1668,7 @@ function paybackPanel() {
           ? h('ul', { class: 'fn-pay-list', role: 'list', 'aria-label': 'Still to pay back' }, open.map((p) => row(p, today)))
           : h('p', { class: 'fn-none' }, paid.length ? 'All paid back.' : 'Bought something with Klarna or pay-later? Add it here and tick it once it’s paid.'),
         late ? h('p', { class: 'fn-more fn-pay-late' }, `${plural(late, 'item')} past ${late === 1 ? 'its' : 'their'} day.`) : null,
+        open.some((p) => p.due) ? remindLine() : null,
         paid.length
           ? h(
               'button',
@@ -1654,6 +1681,15 @@ function paybackPanel() {
         paid.length && s.view.showPaid ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm fn-pay-clear', onClick: clearPaid }, icon('trash', { size: 13 }), 'Clear paid') : null,
       ].filter(Boolean),
     );
+  }
+
+  /** What reminds you of the ones with a day, in a line under the list (or that reminders are off). */
+  function remindLine() {
+    const r = reminderSettings();
+    const text = r.on
+      ? `Reminds you 3 days before, the day before and on the day, at ${r.allDayTime}, and again if it’s late.`
+      : 'Reminders are off on this device.';
+    return h('p', { class: 'fn-more fn-pay-remind' }, icon('bell', { size: 13 }), h('span', null, text, ' ', h('a', { class: 'fn-pay-remind-link', href: '#/settings' }, r.on ? 'Change the time' : 'Turn them on')));
   }
 
   /** Where the keyboard is in the panel (a form field, a row's box or words, the Paid fold). */
@@ -2178,6 +2214,15 @@ function backToRow(selector) {
 export const financeApi = Object.freeze({
   subscriptions: () => getState().subscriptions,
   paybacks: () => getState().paybacks,
+  /** A reminder's Paid: tick it. False when it is gone or already paid. */
+  payBack: (id) => {
+    const cur = findPayback(id);
+    if (!cur || cur.paid) return false;
+    tickPayback(id, true);
+    return true;
+  },
+  /** A reminder's Open: Finance, with the item in view. False when it is gone. */
+  revealPayback,
   subscribe: (fn) => store.subscribe(fn),
   money,
   add: () => openEditor(),

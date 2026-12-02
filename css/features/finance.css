@@ -436,8 +436,40 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
 }
 
 .fn-pay-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
   font-size: var(--fs-xs);
   color: var(--text-3);
+}
+
+/* The countdown: '18 days left', 'Today', '2 days late' (solid once it is close or late) */
+.fn-pay-count {
+  flex: none;
+}
+
+/* Opened from its reminder: lit for a moment */
+.fn-pay-row.is-shown {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.fn-pay-remind {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.fn-pay-remind > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.fn-pay-remind-link {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
 }
 
 /* Soon and late say so in their words; the weight draws the eye (no color alone) */
@@ -447,9 +479,6 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
   font-weight: 600;
 }
 
-.fn-pay-row.is-late .fn-pay-when::before {
-  content: "! ";
-}
 
 .fn-pay-amount {
   font-size: var(--fs-sm);
