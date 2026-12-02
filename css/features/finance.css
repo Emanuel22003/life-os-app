@@ -343,6 +343,145 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
   white-space: nowrap;
 }
 
+/* ---- To pay back: a checklist (what, the sum, the day to pay by) with the total left ---- */
+.fn-pay-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+/* What it is with Add beside it; under them the sum and the day, half the width each */
+.fn-pay-f-name {
+  grid-column: 1 / -1;
+}
+
+.fn-pay-name-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.fn-pay-name-row > .input {
+  flex: 1 1 auto;
+}
+
+.fn-pay-add-btn {
+  flex: none;
+}
+
+.fn-pay-add .field {
+  min-width: 0;
+  margin: 0;
+}
+
+.fn-pay-add .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.fn-pay-amount-in {
+  padding-right: calc(var(--space-3) + 4ch);
+}
+
+.fn-pay-error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.fn-pay-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fn-pay-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 9px var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.fn-pay-list > .fn-pay-row:first-child {
+  border-top: 0;
+}
+
+.fn-pay-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fn-pay-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-pay-main:hover .fn-pay-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fn-pay-when {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* Soon and late say so in their words; the weight draws the eye (no color alone) */
+.fn-pay-row.is-soon .fn-pay-when,
+.fn-pay-row.is-late .fn-pay-when {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.fn-pay-row.is-late .fn-pay-when::before {
+  content: "! ";
+}
+
+.fn-pay-amount {
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.fn-pay-row.is-paid .fn-pay-name,
+.fn-pay-row.is-paid .fn-pay-amount {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.fn-pay-total {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.fn-pay-list--paid {
+  border-top: 1px solid var(--line);
+}
+
+.fn-pay-clear {
+  margin: var(--space-2) var(--space-4) var(--space-3);
+}
+
+/* No subscriptions yet: the checklist under the empty page, at a readable width */
+.fn-body.is-empty > .fn-pay {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 560px);
+}
+
 /* ---- By category ---- */
 .fn-cat-list {
   margin: 0;
@@ -458,6 +597,15 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
 @media (max-width: 1100px) {
   .fn-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: what is left to pay back comes first, above the subscriptions */
+  .fn-body:not(.is-empty) > .fn-side {
+    display: contents;
+  }
+
+  .fn-body:not(.is-empty) .fn-pay {
+    order: -1;
   }
 }
 

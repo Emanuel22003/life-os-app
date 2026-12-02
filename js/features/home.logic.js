@@ -356,7 +356,7 @@ export const WIDGETS = Object.freeze(
     { id: 'note', name: 'Quick note', text: 'Write a note fast; your latest notes.', size: 's', icon: 'note', tone: 'notes' },
     { id: 'clock', name: 'Clock', text: 'The time and date, large.', size: 's', icon: 'clock', tone: 'home' },
     { id: 'agenda', name: 'Agenda', text: 'Your next events, day by day.', size: 's', icon: 'calendar', tone: 'calendar' },
-    { id: 'payments', name: 'Payments', text: 'Subscriptions due soon and what they cost a month.', size: 's', icon: 'coins', tone: 'finance' },
+    { id: 'payments', name: 'Payments', text: 'Subscriptions due soon, what they cost a month, and what is left to pay back.', size: 's', icon: 'coins', tone: 'finance' },
     { id: 'training', name: 'Training', text: 'Start a routine, or get back to the workout in progress.', size: 's', icon: 'dumbbell', tone: 'training' },
     { id: 'recovery', name: 'Recovery', text: 'Days clean for each thing you stay away from.', size: 's', icon: 'leaf', tone: 'recovery' },
     { id: 'weight', name: 'Weight', text: 'Your latest weight, its last 30 days as a small line and how it changed.', size: 's', icon: 'hl-scale', tone: 'health' },

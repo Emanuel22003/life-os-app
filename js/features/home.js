@@ -66,7 +66,7 @@ import { occurrencesInRange, weekKeys, mondayOf, periodHeading, viewRange, shift
 import { eventBar, taskChip, habitMeter, PRIORITY_TAG } from './calendar.views.js';
 import { pomodoroApi, roundText } from './pomodoro.js';
 import { financeApi } from './finance.js';
-import { upcoming as upcomingPayments, totals as paymentTotals } from './finance.logic.js';
+import { upcoming as upcomingPayments, totals as paymentTotals, paybackTotals, nextPayback, paybackWhen } from './finance.logic.js';
 import { trainingApi } from './training.js';
 import { weekStats, lastDone, sessionElapsed, restLeft, formatDuration } from './training.logic.js';
 import { recoveryApi } from './recovery.js';
@@ -1503,16 +1503,38 @@ function mount(root) {
     payBody,
   );
 
+  /** What is left to pay back (Finance's checklist), as one line with the one to pay first; null when nothing is. */
+  function payBackLine() {
+    const list = financeApi.paybacks();
+    const owed = paybackTotals(list);
+    const open = list.filter((p) => !p.paid).length;
+    if (!open) return null;
+    const next = nextPayback(list);
+    const when = next ? paybackWhen(next, state.today) : null;
+    return h(
+      'a',
+      { class: ['hm-pay-back', when && (when.state === 'late' || when.state === 'soon') && 'is-soon'], href: '#/finance' },
+      h('span', { class: 'hm-pay-back-sum' }, owed.length ? `To pay back: ${owed.map((m) => financeApi.money(m.amount, m.currency)).join(' + ')}` : `To pay back: ${open === 1 ? '1 item' : `${open} items`}`),
+      next ? h('span', { class: 'hm-pay-back-next' }, `${next.name} · ${when.text}`) : null,
+    );
+  }
+
   function paintPayments() {
     const subs = financeApi.subscriptions();
+    const back = payBackLine();
     if (!subs.length) {
       payBody.replaceChildren(
-        miniEmpty({
-          iconName: 'wallet',
-          title: 'No subscriptions yet',
-          text: 'Add what you pay every month or year.',
-          action: h('button', { type: 'button', class: 'btn btn--sm', onClick: () => financeApi.add() }, icon('plus', { size: 14 }), 'Add one'),
-        }),
+        ...[
+          back,
+          back
+            ? null
+            : miniEmpty({
+                iconName: 'wallet',
+                title: 'No subscriptions yet',
+                text: 'Add what you pay every month or year.',
+                action: h('button', { type: 'button', class: 'btn btn--sm', onClick: () => financeApi.add() }, icon('plus', { size: 14 }), 'Add one'),
+              }),
+        ].filter(Boolean),
       );
       return;
     }
@@ -1541,6 +1563,7 @@ function mount(root) {
             ),
           )
         : h('p', { class: 'hm-pay-none' }, 'Nothing to pay in the next 30 days.'),
+      ...(back ? [back] : []),
     );
   }
 

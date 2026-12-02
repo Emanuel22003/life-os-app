@@ -14,8 +14,11 @@
 //     entries: [{ id, accountId, date,              // a day's result: 'YYYY-MM-DD'
 //       amount,                                     // signed: + made, − lost (several a day add up)
 //       note, createdAt, updatedAt }],
+//     paybacks: [{ id, name, amount, currency,      // To pay back: bought now, paid later (Klarna…)
+//       due,                                        // 'YYYY-MM-DD' | null: the day to pay it by
+//       paid, paidAt, createdAt, updatedAt }],      // ticked when paid back (paidAt: ms | null)
 //     view: { sort: 'next' | 'price' | 'name', showCancelled,        // view is per device (not synced)
-//             tab: 'subs' | 'results', range: '7D' … 'ALL', scope } }
+//             showPaid, tab: 'subs' | 'results', range: '7D' … 'ALL', scope } }
 //
 // Payments are never stored: they follow from billingDate and the cycle. A monthly payment keeps
 // its day of the month and falls on the last day of shorter months (the 31st: 28 Feb, 31 Mar).
@@ -26,6 +29,10 @@
 // a forex account). Accounts and entries are lists of records with ids, so Sync merges them one
 // by one (merge3 in js/sync.logic.js): a day added on the phone and one on the Mac both stay.
 // Sums never mix currencies: a scope (all accounts, all in one currency, one account) has one.
+//
+// To pay back is a checklist of what was bought now and is paid later (Klarna, a card, a friend):
+// what it is, the sum, the day to pay it by. Ticked, it leaves what is left to pay; the total of
+// the open ones is kept per currency. Records with ids, so Sync merges them one by one too.
 
 import { dateKey, parseKey, shiftKey, diffDays, formatDay, WEEKDAYS_SHORT } from '../ui.js';
 
@@ -45,9 +52,9 @@ export const RESULT_RANGES = Object.freeze(
   ].map((r) => Object.freeze(r)),
 );
 const RANGE_IDS = RESULT_RANGES.map((r) => r.id);
-export const DEFAULT_VIEW = Object.freeze({ sort: 'next', showCancelled: false, tab: 'subs', range: '30D', scope: 'all' });
+export const DEFAULT_VIEW = Object.freeze({ sort: 'next', showCancelled: false, showPaid: false, tab: 'subs', range: '30D', scope: 'all' });
 export const DEFAULT_RESULTS = Object.freeze({ on: false, updatedAt: 0 });
-export const DEFAULT_STATE = Object.freeze({ subscriptions: Object.freeze([]), results: DEFAULT_RESULTS, accounts: Object.freeze([]), entries: Object.freeze([]), view: DEFAULT_VIEW });
+export const DEFAULT_STATE = Object.freeze({ subscriptions: Object.freeze([]), results: DEFAULT_RESULTS, accounts: Object.freeze([]), entries: Object.freeze([]), paybacks: Object.freeze([]), view: DEFAULT_VIEW });
 export const EVERY_MAX = 52;
 export const NAME_MAX = 80;
 export const AMOUNT_MAX = 10_000_000;
@@ -231,6 +238,7 @@ export function normalizeView(raw) {
   return {
     sort: SORTS.includes(v.sort) ? v.sort : DEFAULT_VIEW.sort,
     showCancelled: typeof v.showCancelled === 'boolean' ? v.showCancelled : DEFAULT_VIEW.showCancelled,
+    showPaid: typeof v.showPaid === 'boolean' ? v.showPaid : DEFAULT_VIEW.showPaid,
     tab: TABS.includes(v.tab) ? v.tab : DEFAULT_VIEW.tab,
     range: RANGE_IDS.includes(v.range) ? v.range : DEFAULT_VIEW.range,
     // 'all', 'cur:NOK' or an account's id; one that no longer exists falls back (resolveScope)
@@ -261,7 +269,8 @@ function uniqueList(list, normalize, opts) {
 
 /**
  * The whole store value, repaired: junk dropped, ids unique, view filled in. Data from before
- * Daily results (no results, accounts or entries) gets them empty and switched off.
+ * Daily results (no results, accounts or entries) gets them empty and switched off; from before
+ * To pay back, an empty list.
  */
 export function normalizeState(raw, opts = {}) {
   const src = Array.isArray(raw) ? { subscriptions: raw } : raw && typeof raw === 'object' ? raw : {};
@@ -277,7 +286,8 @@ export function normalizeState(raw, opts = {}) {
     const createdAt = Math.min(...entries.filter((x) => x.accountId === e.accountId).map((x) => x.createdAt));
     accounts.push(normalizeAccount({ id: e.accountId, name: RESTORED_NAME, kind: 'other', createdAt, updatedAt: 0 }, opts));
   }
-  return { ...src, subscriptions, results: normalizeResults(src.results), accounts, entries, view: normalizeView(src.view) };
+  const paybacks = uniqueList(src.paybacks, normalizePayback, opts);
+  return { ...src, subscriptions, results: normalizeResults(src.results), accounts, entries, paybacks, view: normalizeView(src.view) };
 }
 
 /* ==========================================================================
@@ -890,4 +900,119 @@ export const ACCOUNT_SUGGESTIONS = Object.freeze(
 export function accountKindFor(name) {
   const key = String(name ?? '').trim().toLowerCase();
   return ACCOUNT_SUGGESTIONS.find((s) => s.name.toLowerCase() === key)?.kind ?? null;
+}
+
+/* ==========================================================================
+   To pay back: bought now, paid later (Klarna, a card, a friend). A checklist with a total.
+   ========================================================================== */
+
+/** A valid thing to pay back, or null (no name). Fields this version doesn't know are kept. */
+export function normalizePayback(raw, { now = Date.now(), makeId = fallbackId, currency = 'NOK' } = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const name = clean(raw.name, NAME_MAX);
+  if (!name) return null;
+  const id = typeof raw.id === 'string' && raw.id ? raw.id : typeof raw.id === 'number' ? String(raw.id) : String(makeId());
+  const amount = parseAmount(raw.amount);
+  const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now;
+  const updatedAt = Number.isFinite(raw.updatedAt) ? raw.updatedAt : createdAt;
+  const paid = raw.paid === true;
+  return {
+    ...raw,
+    id,
+    name,
+    amount: Number.isFinite(amount) ? Math.min(amount, AMOUNT_MAX) : 0,
+    currency: isCurrency(raw.currency) ? raw.currency : currency,
+    due: isKey(raw.due) ? raw.due : null,
+    paid,
+    paidAt: paid ? (Number.isFinite(raw.paidAt) ? raw.paidAt : updatedAt) : null,
+    createdAt,
+    updatedAt,
+  };
+}
+
+// { name, amount (as typed; empty: not known yet), currency, due ('' for no day) }
+function validatePayback(f) {
+  const name = clean(f.name, NAME_MAX);
+  if (!name) return { error: 'Write what it is for.', field: 'name' };
+  const typed = typeof f.amount === 'number' ? String(f.amount) : String(f.amount ?? '').trim();
+  const amount = typed ? parseAmount(f.amount) : 0;
+  if (!Number.isFinite(amount)) return { error: 'That sum doesn’t look like a number.', field: 'amount' };
+  if (amount > AMOUNT_MAX) return { error: 'That sum is too large.', field: 'amount' };
+  if (!isCurrency(f.currency)) return { error: 'Pick a currency.', field: 'currency' };
+  const due = f.due ? f.due : null;
+  if (due !== null && !isKey(due)) return { error: 'That day doesn’t exist.', field: 'due' };
+  return { values: { name, amount, currency: f.currency, due } };
+}
+
+/** A new thing to pay back from typed fields. -> { item } | { error, field } */
+export function createPayback(fields, { now = Date.now(), makeId = fallbackId } = {}) {
+  const v = validatePayback(fields);
+  if (v.error) return v;
+  return { item: { id: String(makeId()), ...v.values, paid: false, paidAt: null, createdAt: now, updatedAt: now } };
+}
+
+/** Changed fields of one (paid or not stays as it is). -> { item } | { error, field } */
+export function updatePayback(item, fields, { now = Date.now() } = {}) {
+  const v = validatePayback(fields);
+  if (v.error) return v;
+  return { item: { ...item, ...v.values, updatedAt: now } };
+}
+
+/** Ticked (paid back) or unticked. */
+export function setPaybackPaid(item, paid, { now = Date.now() } = {}) {
+  return { ...item, paid: !!paid, paidAt: paid ? now : null, updatedAt: now };
+}
+
+/** Days until `due` from `today`: 0 today, negative once late; null without a day. */
+export function paybackInDays(item, today) {
+  return item.due ? diffDays(today, item.due) : null;
+}
+
+/**
+ * The checklist in order: { open, paid }. Open: the day to pay by, soonest (and late) first, the
+ * ones without a day after them, oldest first. Paid: the last one ticked first.
+ */
+export function sortPaybacks(list) {
+  const open = list.filter((x) => !x.paid).sort((a, b) => (a.due && b.due ? a.due.localeCompare(b.due) : a.due ? -1 : b.due ? 1 : 0) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  const paid = list.filter((x) => x.paid).sort((a, b) => (b.paidAt ?? 0) - (a.paidAt ?? 0) || a.id.localeCompare(b.id));
+  return { open, paid };
+}
+
+/** What is left to pay back, per currency, the largest first: [{ currency, amount, count }]. */
+export function paybackTotals(list) {
+  const sums = new Map();
+  for (const x of list) {
+    if (x.paid) continue;
+    const cur = sums.get(x.currency) ?? { currency: x.currency, amount: 0, count: 0 };
+    cur.amount = Math.round((cur.amount + x.amount) * 100) / 100;
+    cur.count += 1;
+    sums.set(x.currency, cur);
+  }
+  return [...sums.values()].filter((t) => t.amount > 0).sort((a, b) => b.amount - a.amount || a.currency.localeCompare(b.currency));
+}
+
+/** How many open ones are late or to pay within `days` (the nav's number). */
+export function paybacksDue(list, today, days = 3) {
+  return list.filter((x) => !x.paid && x.due && diffDays(today, x.due) <= days).length;
+}
+
+/** The open one to pay first (late ones too), or null when none has a day. */
+export function nextPayback(list) {
+  return sortPaybacks(list).open.find((x) => x.due) ?? null;
+}
+
+/**
+ * A row's line about its day: { text, state }. state: 'late' | 'soon' (today or within 3 days) |
+ * 'later' | 'none' (no day).
+ * 'Pay by Fri 4 Dec' · 'Pay today' · 'Pay by tomorrow' · 'In 3 days · Fri 4 Dec' · '2 days late · Mon 30 Nov'
+ */
+export function paybackWhen(item, today) {
+  const n = paybackInDays(item, today);
+  if (n === null) return { text: 'No day set', state: 'none' };
+  const day = formatDay(item.due);
+  if (n < 0) return { text: `${-n === 1 ? '1 day' : `${-n} days`} late · ${day}`, state: 'late' };
+  if (n === 0) return { text: 'Pay today', state: 'soon' };
+  if (n === 1) return { text: 'Pay by tomorrow', state: 'soon' };
+  if (n <= 7) return { text: `In ${n} days · ${day}`, state: n <= 3 ? 'soon' : 'later' };
+  return { text: `Pay by ${day}`, state: 'later' };
 }

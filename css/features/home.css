@@ -943,6 +943,49 @@
   color: var(--text-3);
 }
 
+/* What is left to pay back (Finance's checklist): the sum, then the one to pay first */
+.hm-pay-back {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.hm-pay-back:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hm-pay-back-sum {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-pay-back-next {
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hm-pay-back.is-soon .hm-pay-back-next {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hm-pay-back:hover .hm-pay-back-sum {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .hm-train-row {
   display: flex;
   align-items: center;

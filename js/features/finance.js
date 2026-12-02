@@ -1,10 +1,11 @@
 // LIFE/OS — Finance (08): subscriptions. What they cost per month and per year, what is paid
 // next, free trials about to turn into payments, cost by category, and what cancelling saves.
 // Optional (Show → Daily results): what you made or lost each day, for a business or trading,
-// with a graph of the progress. Pure rules live in finance.logic.js; store 'finance' (synced,
-// except view).
+// with a graph of the progress. To pay back: a checklist of what was bought now and is paid
+// later (Klarna…), with the total left. Pure rules live in finance.logic.js; store 'finance'
+// (synced, except view).
 
-import { h, icon, registerIcon, pageHeader, emptyState, dropdown, dismissTip, tip, toast, openModal, confirmDialog, todayKey, formatDay, relativeDay, diffDays, onDayChange, isTyping, modalOpen, menuOpen, uid, promptDialog, plural, clamp, checkButton, setChecked, WEEKDAYS_SHORT } from '../ui.js';
+import { h, icon, registerIcon, pageHeader, emptyState, dropdown, dismissTip, tip, toast, openModal, confirmDialog, todayKey, dateKey, formatDay, relativeDay, diffDays, onDayChange, isTyping, modalOpen, menuOpen, uid, promptDialog, plural, clamp, checkButton, setChecked, WEEKDAYS_SHORT } from '../ui.js';
 import { createStore } from '../store.js';
 import { registerContextProvider } from '../contextmenu.js';
 import * as F from './finance.logic.js';
@@ -39,6 +40,7 @@ function commit(next) {
 const findSub = (id) => getState().subscriptions.find((s) => s.id === id) ?? null;
 const findEntry = (id) => getState().entries.find((e) => e.id === id) ?? null;
 const findAccount = (id) => getState().accounts.find((a) => a.id === id) ?? null;
+const findPayback = (id) => getState().paybacks.find((p) => p.id === id) ?? null;
 
 function setView(patch) {
   const s = getState();
@@ -62,6 +64,12 @@ function setAccounts(fn) {
   const s = getState();
   const accounts = fn(s.accounts);
   if (accounts !== s.accounts) commit({ ...s, accounts });
+}
+
+function setPaybacks(fn) {
+  const s = getState();
+  const paybacks = fn(s.paybacks);
+  if (paybacks !== s.paybacks) commit({ ...s, paybacks });
 }
 
 /** Daily results on or off: the switch syncs (the phone shows it too); the view opened is this device's. */
@@ -138,6 +146,12 @@ function defaultCurrency() {
   const subs = getState().subscriptions;
   const last = subs.reduce((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null);
   return last?.currency ?? guessCurrency();
+}
+
+/** A new thing to pay back starts in the currency of the last one added (else as above). */
+function paybackCurrency() {
+  const last = getState().paybacks.reduce((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null);
+  return last?.currency ?? defaultCurrency();
 }
 
 /* ==========================================================================
@@ -263,6 +277,8 @@ function mount(root) {
   const tabsEl = h('div', { class: 'seg fn-tabs', role: 'tablist', 'aria-label': 'Finance views', hidden: true, onKeydown: onTabKey }, tabEls);
 
   const bodyEl = h('div', { class: 'fn-body' });
+  // To pay back: built once (what is typed in its form stays while the lists around it redraw)
+  const pay = paybackPanel();
   // Built the first time Results opens
   let results = null;
   const resultsEl = h('div', { class: 'fn-results', hidden: true });
@@ -282,15 +298,21 @@ function mount(root) {
     const subs = s.subscriptions;
     const focusId = document.activeElement?.closest?.('.fn-row[data-id]')?.dataset.id;
     const sortFocused = !!document.activeElement?.closest?.('.fn-root .fn-sort-btn');
-    renderStat(subs, today);
+    renderStat(s, today);
+    // (the panel is moved, not rebuilt: the keyboard goes back to where it was in it)
+    const payFocus = pay.el.contains(document.activeElement) ? pay.focusKey() : null;
+    pay.update(s, today);
     if (!subs.length) {
-      bodyEl.replaceChildren(emptyView());
-      return;
+      bodyEl.replaceChildren(emptyView(), pay.el);
+    } else {
+      bodyEl.replaceChildren(
+        h('div', { class: 'fn-main' }, listPanel(s, today)),
+        h('div', { class: 'fn-side' }, pay.el, upcomingPanel(subs, today), categoryPanel(subs)),
+      );
     }
-    bodyEl.replaceChildren(
-      h('div', { class: 'fn-main' }, listPanel(s, today)),
-      h('div', { class: 'fn-side' }, upcomingPanel(subs, today), categoryPanel(subs)),
-    );
+    bodyEl.classList.toggle('is-empty', !subs.length);
+    if (payFocus) pay.restoreFocus(payFocus);
+    if (!subs.length) return;
     if (focusId) bodyEl.querySelector(`.fn-row[data-id="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
     else if (sortFocused) bodyEl.querySelector('.fn-sort-btn')?.focus({ preventScroll: true });
   }
@@ -323,7 +345,8 @@ function mount(root) {
 
   /* ---- Totals: the header's stat ---- */
 
-  function renderStat(subs, today) {
+  function renderStat(s, today) {
+    const subs = s.subscriptions;
     const sum = F.summary(subs, today);
     const part = (cls, ...children) => h('span', { class: ['fn-sum-part', cls] }, ...children);
     const parts = [];
@@ -334,9 +357,11 @@ function mount(root) {
       parts.push(part('fn-sum-none', sum.live ? 'Nothing to pay yet' : 'Nothing active'));
     }
     if (sum.next) parts.push(part('fn-sum-next', `next: ${sum.next.sub.name} ${F.shortWhen(sum.next.date, today)}${sum.next.trialEnd ? ', trial ends' : ''}`));
+    const owed = F.paybackTotals(s.paybacks);
+    if (owed.length) parts.push(part('fn-sum-pay', `${moneyList(owed)} to pay back`));
     // The dot is tied to the part before it (a no-break space), so a wrapped line never starts with one
     statEl.replaceChildren(...parts.flatMap((p, i) => (i ? [h('span', { class: 'fn-sum-sep', 'aria-hidden': 'true' }, '\u00a0· '), p] : [p])));
-    // No subscriptions: no line at all
+    // No subscriptions and nothing to pay back: no line at all
     header.setStat(parts.length ? statEl : null);
   }
 
@@ -537,6 +562,9 @@ function mount(root) {
       if (accountEl) return accountTarget(accountEl);
       // (a blank part of Results has nothing to paste: the browser's own menu)
       if (resultsEl.contains(el)) return null;
+      // To pay back: a row of the checklist
+      const payEl = el.closest('[data-pay]');
+      if (payEl) return paybackTarget(payEl);
       const rowEl = el.closest('.fn-row[data-id]');
       const sub = rowEl ? findSub(rowEl.dataset.id) : null;
       const paste = { accepts: ['subscription'], paste: (c) => insertCopy(c.snapshot, { verb: 'Pasted' }) };
@@ -621,6 +649,63 @@ function removeSub(id) {
         }),
     },
   });
+}
+
+/* ---- To pay back ---- */
+
+const paybackWords = (p) => (p.amount ? `“${p.name}” (${money(p.amount, p.currency)})` : `“${p.name}”`);
+
+function tickPayback(id, paid) {
+  const cur = findPayback(id);
+  if (!cur || cur.paid === paid) return;
+  setPaybacks((list) => list.map((x) => (x.id === id ? F.setPaybackPaid(x, paid, { now: Date.now() }) : x)));
+  if (!paid) return;
+  // (a ticked one moves under Paid, which may be folded: the way back is here)
+  toast(`${paybackWords(cur)} paid back.`, { action: { label: 'Undo', onClick: () => tickPayback(id, false) } });
+}
+
+function removePayback(id) {
+  const s = getState();
+  const at = s.paybacks.findIndex((x) => x.id === id);
+  if (at < 0) return;
+  const gone = s.paybacks[at];
+  setPaybacks((list) => list.filter((x) => x.id !== id));
+  toast(`“${gone.name}” deleted.`, {
+    action: {
+      label: 'Undo',
+      onClick: () =>
+        setPaybacks((list) => {
+          if (list.some((x) => x.id === gone.id)) return list;
+          const next = list.slice();
+          next.splice(Math.min(at, next.length), 0, gone);
+          return next;
+        }),
+    },
+  });
+}
+
+/** Every paid one off the list at once. */
+function clearPaid() {
+  const gone = getState().paybacks.filter((x) => x.paid);
+  if (!gone.length) return;
+  setPaybacks((list) => list.filter((x) => !x.paid));
+  toast(`${plural(gone.length, 'paid item')} cleared.`, {
+    action: { label: 'Undo', onClick: () => setPaybacks((list) => [...list, ...gone.filter((g) => !list.some((x) => x.id === g.id))]) },
+  });
+}
+
+function paybackTarget(rowEl) {
+  const p = findPayback(rowEl.dataset.pay);
+  if (!p) return null;
+  return {
+    kind: 'payback',
+    id: p.id,
+    label: `To pay back: ${p.name}`,
+    el: rowEl,
+    actions: [{ id: 'paid', label: p.paid ? 'Not paid yet' : 'Paid back', icon: 'check', run: () => tickPayback(p.id, !p.paid) }],
+    edit: () => openPaybackEditor(p.id),
+    remove: () => removePayback(p.id),
+  };
 }
 
 /* ---- Daily results ---- */
@@ -1456,6 +1541,220 @@ function quickAdd() {
 }
 
 /* ==========================================================================
+   To pay back: the checklist. A form to add one (what, the sum, the day to pay by), the open
+   ones with a box to tick, the total left in the head, the paid ones folded under them.
+   ========================================================================== */
+
+function paybackPanel() {
+  const fid = (n) => `fn-pay-${n}`;
+  const totalEl = h('span', { class: 'fn-due fn-pay-total' });
+  const nameIn = h('input', { id: fid('name'), class: 'input fn-pay-name-in', type: 'text', placeholder: 'Shoes · Klarna', maxlength: String(F.NAME_MAX), autocomplete: 'off', enterkeyhint: 'done' });
+  const amountIn = h('input', { id: fid('amount'), class: 'input fn-pay-amount-in', type: 'text', inputmode: 'decimal', placeholder: '499', autocomplete: 'off', enterkeyhint: 'done' });
+  const curEl = h('span', { class: 'fn-qa-cur', 'aria-hidden': 'true' });
+  const dueIn = h('input', { id: fid('due'), class: 'input fn-pay-due-in', type: 'date' });
+  const err = h('p', { class: 'fn-qa-error fn-pay-error', role: 'alert', hidden: true });
+  const listEl = h('div', { class: 'fn-pay-lists' });
+
+  function add() {
+    [nameIn, amountIn, dueIn].forEach((x) => x.removeAttribute('aria-invalid'));
+    err.hidden = true;
+    const res = F.createPayback({ name: nameIn.value, amount: amountIn.value, currency: paybackCurrency(), due: dueIn.value }, { now: Date.now(), makeId: uid });
+    if (res.error) {
+      err.textContent = res.error;
+      err.hidden = false;
+      const field = { name: nameIn, amount: amountIn, due: dueIn }[res.field] ?? nameIn;
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return;
+    }
+    nameIn.value = '';
+    amountIn.value = '';
+    dueIn.value = '';
+    setPaybacks((list) => [...list, res.item]);
+    nameIn.focus();
+  }
+
+  const form = h(
+    'form',
+    {
+      class: 'fn-pay-add',
+      'aria-label': 'Add something to pay back',
+      novalidate: true,
+      onSubmit: (e) => {
+        e.preventDefault();
+        add();
+      },
+      // (typing again takes the message away)
+      onInput: () => {
+        if (err.hidden) return;
+        err.hidden = true;
+        [nameIn, amountIn, dueIn].forEach((x) => x.removeAttribute('aria-invalid'));
+      },
+    },
+    h(
+      'div',
+      { class: 'field fn-pay-f-name' },
+      h('label', { class: 'label', for: nameIn.id }, 'What you bought'),
+      h('div', { class: 'fn-pay-name-row' }, nameIn, h('button', { type: 'submit', class: 'btn btn--primary fn-pay-add-btn' }, icon('plus', { size: 14 }), h('span', null, 'Add'))),
+    ),
+    h('div', { class: 'field fn-pay-f-amount' }, h('label', { class: 'label', for: amountIn.id }, 'How much'), h('div', { class: 'fn-qa-money' }, amountIn, curEl)),
+    h('div', { class: 'field fn-pay-f-due' }, h('label', { class: 'label', for: dueIn.id }, 'Pay by'), dueIn),
+  );
+
+  const el = h(
+    'section',
+    { class: 'panel fn-panel fn-pay', 'aria-label': 'To pay back' },
+    h('div', { class: 'panel-head fn-panel-head' }, h('h2', { class: 'fn-panel-title' }, 'To pay back'), totalEl),
+    form,
+    err,
+    listEl,
+  );
+
+  function row(p, today) {
+    const when = F.paybackWhen(p, today);
+    const check = checkButton({ checked: p.paid, label: `${p.paid ? 'Paid' : 'Not paid yet'}: ${p.name}`, onToggle: (on) => tickPayback(p.id, on) });
+    return h(
+      'li',
+      { class: ['fn-pay-row', p.paid && 'is-paid', !p.paid && `is-${when.state}`], dataset: { pay: p.id } },
+      check,
+      h(
+        'button',
+        { type: 'button', class: 'fn-pay-main', title: 'Change it', onClick: () => openPaybackEditor(p.id) },
+        h('span', { class: 'fn-pay-name' }, p.name),
+        h('span', { class: 'fn-pay-when' }, p.paid ? `Paid ${formatDay(dateKey(new Date(p.paidAt ?? Date.now())))}` : when.text),
+      ),
+      h('span', { class: 'fn-pay-amount tnum' }, p.amount ? money(p.amount, p.currency) : '—'),
+    );
+  }
+
+  function update(s, today) {
+    const { open, paid } = F.sortPaybacks(s.paybacks);
+    const owed = F.paybackTotals(s.paybacks);
+    totalEl.textContent = owed.length ? `${moneyList(owed)} left` : open.length ? plural(open.length, 'item') : '';
+    curEl.textContent = paybackCurrency();
+    const late = open.filter((p) => F.paybackWhen(p, today).state === 'late').length;
+    listEl.replaceChildren(
+      ...[
+        open.length
+          ? h('ul', { class: 'fn-pay-list', role: 'list', 'aria-label': 'Still to pay back' }, open.map((p) => row(p, today)))
+          : h('p', { class: 'fn-none' }, paid.length ? 'All paid back.' : 'Bought something with Klarna or pay-later? Add it here and tick it once it’s paid.'),
+        late ? h('p', { class: 'fn-more fn-pay-late' }, `${plural(late, 'item')} past ${late === 1 ? 'its' : 'their'} day.`) : null,
+        paid.length
+          ? h(
+              'button',
+              { type: 'button', class: 'fn-cancelled-toggle fn-pay-toggle', 'aria-expanded': String(s.view.showPaid), onClick: () => setView({ showPaid: !s.view.showPaid }) },
+              icon('chevron-down', { size: 14, className: 'fn-caret' }),
+              h('span', null, `Paid (${paid.length})`),
+            )
+          : null,
+        paid.length && s.view.showPaid ? h('ul', { class: 'fn-pay-list fn-pay-list--paid', role: 'list', 'aria-label': 'Paid back' }, paid.map((p) => row(p, today))) : null,
+        paid.length && s.view.showPaid ? h('button', { type: 'button', class: 'btn btn--ghost btn--sm fn-pay-clear', onClick: clearPaid }, icon('trash', { size: 13 }), 'Clear paid') : null,
+      ].filter(Boolean),
+    );
+  }
+
+  /** Where the keyboard is in the panel (a form field, a row's box or words, the Paid fold). */
+  function focusKey() {
+    const a = document.activeElement;
+    if (!a || !el.contains(a)) return null;
+    if (form.contains(a)) return { node: a };
+    const rowEl = a.closest('[data-pay]');
+    if (rowEl) return { pay: rowEl.dataset.pay, part: a.matches('.check') ? '.check' : '.fn-pay-main' };
+    return a.matches('.fn-pay-toggle') ? { toggle: true } : null;
+  }
+
+  function restoreFocus(key) {
+    if (!key) return;
+    const target = key.node ?? (key.pay ? (el.querySelector(`[data-pay="${CSS.escape(key.pay)}"] ${key.part}`) ?? el.querySelector('.fn-pay-row .check') ?? nameIn) : el.querySelector('.fn-pay-toggle'));
+    if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+  }
+
+  return { el, update, focusKey, restoreFocus };
+}
+
+function openPaybackEditor(id) {
+  const existing = findPayback(id);
+  if (!existing) return;
+  const fid = (name) => `fn-pb-${name}`;
+  const err = h('p', { class: 'fn-ed-error', role: 'alert', hidden: true });
+  const nameIn = h('input', { id: fid('name'), class: 'input', type: 'text', value: existing.name, maxlength: String(F.NAME_MAX), placeholder: 'Shoes · Klarna', autocomplete: 'off' });
+  const amountIn = h('input', { id: fid('amount'), class: 'input fn-ed-amount', type: 'text', inputmode: 'decimal', value: existing.amount ? String(existing.amount) : '', autocomplete: 'off' });
+  const currencies = F.CURRENCIES.includes(existing.currency) ? F.CURRENCIES : [existing.currency, ...F.CURRENCIES];
+  const currencyIn = h('select', { id: fid('currency'), class: 'select', 'aria-label': 'Currency' }, currencies.map((c) => h('option', { value: c }, c)));
+  currencyIn.value = existing.currency;
+  const dueIn = h('input', { id: fid('due'), class: 'input', type: 'date', value: existing.due ?? '' });
+  let paid = existing.paid;
+  const paidSeg = seg('Paid back', [{ value: 'no', label: 'Not paid yet' }, { value: 'yes', label: 'Paid back' }], paid ? 'yes' : 'no', (v) => {
+    paid = v === 'yes';
+    paidSeg.set(v);
+  });
+
+  function save() {
+    [nameIn, amountIn, dueIn, currencyIn].forEach((x) => x.removeAttribute('aria-invalid'));
+    const cur = findPayback(id);
+    if (!cur) {
+      m.close();
+      toast('That item no longer exists.');
+      return;
+    }
+    const res = F.updatePayback(cur, { name: nameIn.value, amount: amountIn.value, currency: currencyIn.value, due: dueIn.value }, { now: Date.now() });
+    if (res.error) {
+      err.textContent = res.error;
+      err.hidden = false;
+      const field = { name: nameIn, amount: amountIn, due: dueIn, currency: currencyIn }[res.field] ?? nameIn;
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return;
+    }
+    const next = paid === cur.paid ? res.item : F.setPaybackPaid(res.item, paid, { now: Date.now() });
+    setPaybacks((list) => list.map((x) => (x.id === id ? next : x)));
+    toast(`Saved “${next.name}”.`);
+    m.close();
+  }
+
+  const body = h(
+    'div',
+    {
+      class: 'fn-ed',
+      onKeydown: (e) => {
+        if (e.key === 'Enter' && !e.isComposing && e.target.matches('input, select')) {
+          e.preventDefault();
+          save();
+        }
+      },
+    },
+    h('div', { class: 'field' }, h('label', { class: 'label', for: nameIn.id }, 'What you bought'), nameIn),
+    h(
+      'div',
+      { class: 'fn-ed-grid' },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: amountIn.id }, 'How much'), h('div', { class: 'fn-ed-pair' }, amountIn, currencyIn)),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: dueIn.id }, 'Pay by'), dueIn, h('p', { class: 'fn-ed-hint' }, 'Leave it empty if there is no day.')),
+    ),
+    h('div', { class: 'field' }, h('span', { class: 'label' }, 'Paid back'), paidSeg.el),
+    err,
+  );
+  const footer = [
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn--danger fn-ed-delete',
+        onClick: () => {
+          m.close();
+          removePayback(id);
+        },
+      },
+      icon('trash', { size: 14 }),
+      'Delete',
+    ),
+    h('span', { class: 'spacer' }),
+    h('button', { type: 'button', class: 'btn btn--ghost', onClick: () => m.close() }, 'Cancel'),
+    h('button', { type: 'button', class: 'btn btn--primary', onClick: save }, icon('check', { size: 14 }), 'Save'),
+  ];
+  const m = openModal({ title: 'To pay back', body, footer, className: 'fn-modal', initialFocus: nameIn, onClose: () => backToRow(`[data-pay="${CSS.escape(id)}"] .fn-pay-main`) });
+}
+
+/* ==========================================================================
    The graph: the running total as a line over the range, each day's result as a bar under it
    ========================================================================== */
 
@@ -1872,9 +2171,10 @@ function backToRow(selector) {
    Feature
    ========================================================================== */
 
-/** For Home's Payments widget: the subscriptions, their changes and the money format. */
+/** For Home's Payments widget: the subscriptions, what is left to pay back, their changes and the money format. */
 export const financeApi = Object.freeze({
   subscriptions: () => getState().subscriptions,
+  paybacks: () => getState().paybacks,
   subscribe: (fn) => store.subscribe(fn),
   money,
   add: () => openEditor(),
@@ -1888,9 +2188,10 @@ export const financeApi = Object.freeze({
   },
 });
 
-/** Payments due today or in the next 3 days, on the nav (empty when none). */
+/** Payments due today or in the next 3 days, and things to pay back by then (or late), on the nav (empty when none). */
 function badge() {
-  const n = F.dueSoon(getState().subscriptions, todayKey(), 3);
+  const s = getState();
+  const n = F.dueSoon(s.subscriptions, todayKey(), 3) + F.paybacksDue(s.paybacks, todayKey(), 3);
   return n ? String(n) : '';
 }
 
