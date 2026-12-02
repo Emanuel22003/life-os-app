@@ -1,110 +1,202 @@
 // LIFE/OS — What changed in each version: the one list behind every "latest update" banner.
 //
 // It feeds three places, so they never say different things:
-//   - the app: the "updated to …" message opens What's new (js/whatsnew.js), also in Settings → About
+//   - the app: What's new (js/whatsnew.js) opens by itself after an update, also in Settings → About
 //   - the project's README on GitHub: the Latest update banner at the top (tools/changes.sh)
 //   - the website repo's README (the public one): the same banner (tools/deploy.sh)
 //
 // Every release adds ONE entry at the top: tools/deploy.sh refuses to release a version that
 // isn't the first one here. Write for the person using the app, in plain words: what they can
 // do now, not how it was built.
-//   { version: 'v0.50', date: 'YYYY-MM-DD', title: a few words, notes: [one sentence each] }
+//   { version: 'v0.50', date: 'YYYY-MM-DD', title: a few words, notes: [1 to 4, a sentence or two each],
+//     example: one everyday case, art: { alt, lines } }
+// The language is high-school level: short everyday words, no tech terms, and an example a
+// student would know (homework, a school trip, sneakers bought with Klarna). `art` is the small
+// picture drawn beside the notes (js/whatsnew.js draws it from the app's own boxes and tags, so
+// it fits every look): lines of parts, each part one of
+//   { box: true|false }  a checklist box, ticked or not      { text, dim?, done? }  words
+//   { tag, solid? }      a label                              { key }   a keyboard key
+//   { btn }              a button                             { bar }   a bar filled to that percent
+//   { arrow: true }  { caret: true } (the text cursor)  { gap: true } (pushes the rest right)
+//   { sub: true }        first in a line: the line is one level in
+// and `alt` says what the picture shows, for people who can't see it. The newest entry must
+// have an example and a picture (changesProblem); older ones may go without a picture.
 // Pure data and pure helpers (unit-tested in jsc, tools/tests/changes.test.js): no DOM here.
 
 export const CHANGES = Object.freeze([
   {
+    version: 'v0.51',
+    date: '2026-12-02',
+    title: 'Update notes that open by themselves',
+    notes: [
+      'After an update, a box opens by itself and tells you what is new. You don’t have to press anything.',
+      'Every update now comes with an example and a small picture, so it is easy to get.',
+      'You can read them all again in Settings → About → Version → What’s new.',
+    ],
+    example: 'LIFE/OS got an update over the weekend. On Monday you open it, the box pops up, you read it in ten seconds, press Got it and carry on.',
+    art: {
+      alt: 'A small What’s new box with one note, an example and a Got it button.',
+      lines: [
+        [{ tag: 'v0.51', solid: true }, { text: 'What’s new' }],
+        [{ text: 'A short note, an example and a picture', dim: true }],
+        [{ gap: true }, { btn: 'Got it' }],
+      ],
+    },
+  },
+  {
     version: 'v0.50',
     date: '2026-12-02',
-    title: 'What’s new',
+    title: 'See what changed in an update',
     notes: [
-      'After an update, the message now has a What’s new button that shows what changed.',
-      'Settings → About → Version has the same list, with the earlier updates under it.',
-      'The project’s page on GitHub opens with a banner for the latest update.',
+      'LIFE/OS can now tell you what an update changed, like the patch notes in a game.',
+      'The project’s page on GitHub starts with a box that shows the latest update.',
     ],
+    example: 'A game tells you “new map, faster loading” after it updates. LIFE/OS now does the same for its own updates.',
+    art: {
+      alt: 'A box that says Latest update, version 0.50, with one short note under it.',
+      lines: [
+        [{ tag: 'Latest update' }, { text: 'v0.50 · 2 December' }],
+        [{ text: 'What changed, in plain words', dim: true }],
+      ],
+    },
   },
   {
     version: 'v0.49',
     date: '2026-12-02',
-    title: 'Pay-back countdown and reminders',
+    title: 'Days left on things you owe',
     notes: [
-      'Each item in Finance → To pay back counts the days left to its day, and says so once it is late.',
-      'Reminders come 3 days before, the day before and on the day, then again while it stays unpaid.',
-      'A reminder can tick the item for you: press Paid.',
+      'Every item in Finance → To pay back shows how many days you have left to pay.',
+      'LIFE/OS reminds you 3 days before, 1 day before and on the day. If you still haven’t paid, it reminds you again.',
+      'Press Paid on the reminder and the item is ticked off for you.',
     ],
+    example: 'You bought sneakers with Klarna and must pay kr 499 by Friday. On Tuesday the item says “3 days left” and you get a reminder.',
+    art: {
+      alt: 'Two things to pay back. Sneakers has 3 days left, a concert ticket has 18 days left.',
+      lines: [
+        [{ box: false }, { text: 'Sneakers (Klarna)' }, { gap: true }, { tag: '3 days left', solid: true }, { text: 'kr 499', dim: true }],
+        [{ box: false }, { text: 'Concert ticket' }, { gap: true }, { tag: '18 days left' }, { text: 'kr 350', dim: true }],
+      ],
+    },
   },
   {
     version: 'v0.48',
     date: '2026-12-02',
-    title: 'To pay back in the Results view',
-    notes: ['The To pay back checklist also shows when Finance is on its Results tab.'],
+    title: 'To pay back shows in Results too',
+    notes: ['If your Finance page opens on the Results tab, the To pay back list is there as well.'],
+    example: 'You open Finance to check your results and see what you owe on the same page. No need to switch tabs.',
+    art: {
+      alt: 'The Results tab is picked, and the To pay back list shows under it.',
+      lines: [
+        [{ tag: 'Subscriptions' }, { tag: 'Results', solid: true }],
+        [{ box: false }, { text: 'Sneakers (Klarna)' }, { gap: true }, { text: 'kr 499', dim: true }],
+      ],
+    },
   },
   {
     version: 'v0.47',
     date: '2026-12-02',
-    title: 'To pay back checklist',
+    title: 'A list of things to pay back',
     notes: [
-      'Finance has a checklist for things you paid with Klarna or another pay-later service, so you remember to pay them back.',
-      'It adds up what is left to pay, and Home shows the total and the one to pay first.',
+      'Finance has a new checklist for things you buy now and pay for later, like Klarna.',
+      'It adds up how much you still owe.',
+      'Home shows the total and which one to pay first.',
     ],
+    example: 'Sneakers kr 499 and a concert ticket kr 350 make kr 849 left to pay. Tick the sneakers off and it drops to kr 350.',
+    art: {
+      alt: 'A checklist with sneakers ticked off and a concert ticket still open. Left to pay: 350 kroner.',
+      lines: [
+        [{ box: true }, { text: 'Sneakers (Klarna)', done: true }, { gap: true }, { text: 'kr 499', dim: true }],
+        [{ box: false }, { text: 'Concert ticket' }, { gap: true }, { text: 'kr 350', dim: true }],
+        [{ text: 'Left to pay', dim: true }, { gap: true }, { text: 'kr 350' }],
+      ],
+    },
   },
   {
     version: 'v0.46',
     date: '2026-12-02',
-    title: 'Checklists: sub-lists and moving an item',
+    title: 'Sub-lists that keep going',
     notes: [
-      'Enter in a sub-checklist gives the next sub-box. Backspace takes it back out.',
-      'Click in front of a box to put the cursor there: Enter moves the item down a line, Backspace moves it up.',
+      'In a sub-list, Enter gives you one more sub-box. Backspace takes you back out.',
+      'Click just in front of a box. Then Enter pushes the item down a line and Backspace pulls it up.',
     ],
+    example: 'Under “Pack for the school trip” you write Charger, Enter, Headphones, Enter, Snacks. You stay in the sub-list the whole time.',
+    art: {
+      alt: 'A checklist called Pack for the school trip with a sub-list: Charger, Headphones and a new empty box made with Enter.',
+      lines: [
+        [{ box: false }, { text: 'Pack for the school trip' }],
+        [{ sub: true }, { box: false }, { text: 'Charger' }],
+        [{ sub: true }, { box: false }, { text: 'Headphones' }],
+        [{ sub: true }, { box: false }, { caret: true }, { gap: true }, { key: 'Enter' }],
+      ],
+    },
   },
   {
     version: 'v0.45',
     date: '2026-12-02',
-    title: 'Checklist boxes while you write',
+    title: 'Checkboxes show up as you type',
     notes: [
-      'In notes and task pages a checklist box shows as you type it, and a click ticks it.',
-      'Enter makes the next box, Enter on an empty box goes back to text, Shift + Enter makes a sub-box.',
-      'Empty lines between checklist items stay where you put them.',
+      'When you write a checklist in a note or on a task page, the box shows right away. Click it to tick it.',
+      'Enter makes the next box. Enter on an empty box goes back to normal text. Shift + Enter makes a sub-box.',
+      'Empty lines between items stay where you put them.',
     ],
+    example: 'Type [ ] and a space, and a box appears. Write “Math homework”, press Enter, and the next box is ready.',
+    art: {
+      alt: 'Typing two square brackets and a space turns into a checkbox. Under it, Math homework is ticked and Read chapter 4 is being written.',
+      lines: [
+        [{ key: '[' }, { key: ']' }, { key: 'Space' }, { arrow: true }, { box: false }],
+        [{ box: true }, { text: 'Math homework', done: true }],
+        [{ box: false }, { text: 'Read chapter 4' }, { caret: true }],
+      ],
+    },
   },
   {
     version: 'v0.44',
     date: '2026-11-25',
     title: 'iPhone app fix',
-    notes: ['A hidden link no longer shows under the clock in the iPhone app.'],
+    notes: ['A stray link no longer shows under the clock in the iPhone app.'],
+    example: 'The top of the screen is clean again.',
   },
   {
     version: 'v0.43',
     date: '2026-11-24',
-    title: 'Phone polish',
+    title: 'Better on small phones',
     notes: [
-      'The Calendar month is never cut off, and small cards show whole names.',
-      'Training routines and Calories quick-adds swipe sideways.',
-      'A tap on the tab you are on goes back to the top.',
+      'The month name in Calendar is never cut off, and small cards show whole names.',
+      'Training routines and the quick-add buttons in Calories swipe sideways.',
+      'Tap the tab you are already on to jump back to the top.',
     ],
+    example: 'On a small phone “September” used to be cut to “Septem…”. Now the whole word fits.',
   },
   {
     version: 'v0.42',
     date: '2026-11-24',
-    title: 'Groundwork for the iPhone app',
-    notes: ['In the iPhone app the rest timer, Pomodoro and reminders ring with the app closed.'],
+    title: 'The iPhone app rings when it is closed',
+    notes: ['In the iPhone app, the rest timer, Pomodoro and reminders ring even when the app is closed.'],
+    example: 'You start a 25-minute Pomodoro and lock your phone. It still rings when the time is up.',
   },
   {
     version: 'v0.41',
     date: '2026-11-17',
     title: 'Calories',
     notes: [
-      'Log what you eat, with calories and protein, against a daily goal.',
-      'Foods you log are remembered, so adding one again takes one tap.',
+      'Write down what you eat, with calories and protein, and see how close you are to your goal for the day.',
+      'LIFE/OS remembers foods you have added, so adding one again takes one tap.',
     ],
+    example: 'You add a chicken wrap: 450 calories, 30 g protein. Tomorrow you tap it once to add it again.',
+    art: {
+      alt: 'A bar that is two thirds full: 1,450 of 2,200 calories eaten today.',
+      lines: [[{ text: 'Today' }, { gap: true }, { text: '1,450 / 2,200', dim: true }], [{ bar: 66 }]],
+    },
   },
   {
     version: 'v0.40',
     date: '2026-11-09',
-    title: 'Diary and an always-ready rest timer',
+    title: 'A diary, and a rest timer that follows you',
     notes: [
-      'Diary: a page a day to write anything, saved as you type, with search.',
-      'Training’s rest timer shows on every page and rings when rest is over.',
+      'Diary: one page for each day where you can write anything. It saves as you type and you can search it.',
+      'The rest timer in Training shows on every page and rings when your rest is over.',
     ],
+    example: 'After a set of squats you start a 90-second rest. You check your tasks while it counts down, and it rings when it is time to lift again.',
   },
 ]);
 
@@ -144,6 +236,32 @@ export function changesSince(seen, current, list = CHANGES) {
   return upTo.filter((c) => isNewer(c.version, seen));
 }
 
+const ART_PARTS = ['box', 'text', 'tag', 'key', 'btn', 'bar', 'arrow', 'caret', 'gap', 'sub'];
+
+/** Which kind of part this is ('box', 'text', …), or null. */
+export function artKind(part) {
+  if (!part || typeof part !== 'object') return null;
+  return ART_PARTS.find((kind) => kind in part) ?? null;
+}
+
+/** What is wrong with a picture, in words; '' when it can be drawn. */
+export function artProblem(art) {
+  if (!art || typeof art !== 'object') return 'it has no picture (art).';
+  if (!String(art.alt ?? '').trim()) return 'its picture has no description (art.alt).';
+  if (!Array.isArray(art.lines) || !art.lines.length || art.lines.length > 5) return 'its picture needs 1 to 5 lines.';
+  for (const line of art.lines) {
+    if (!Array.isArray(line) || !line.length) return 'its picture has an empty line.';
+    for (let i = 0; i < line.length; i++) {
+      const kind = artKind(line[i]);
+      if (!kind) return 'its picture has a part that is not known.';
+      if (kind === 'sub' && i !== 0) return 'in its picture, { sub } must come first in a line.';
+      if (['text', 'tag', 'key', 'btn'].includes(kind) && !String(line[i][kind] ?? '').trim()) return `its picture has an empty ${kind}.`;
+      if (kind === 'bar' && !(Number(line[i].bar) >= 0 && Number(line[i].bar) <= 100)) return 'its picture has a bar outside 0 to 100.';
+    }
+  }
+  return '';
+}
+
 /** What is wrong with the list for a release of `version`, in words; '' when it is fine. */
 export function changesProblem(version, list = CHANGES) {
   const top = list[0];
@@ -155,6 +273,11 @@ export function changesProblem(version, list = CHANGES) {
     if (!longDate(c.date)) return `${c.version} has no proper date (YYYY-MM-DD).`;
     if (!String(c.title ?? '').trim()) return `${c.version} has no title.`;
     if (!Array.isArray(c.notes) || !c.notes.length || c.notes.some((n) => !String(n ?? '').trim())) return `${c.version} has no notes.`;
+    if (!String(c.example ?? '').trim()) return `${c.version} has no example.`;
+    if (c.art || i === 0) {
+      const wrong = artProblem(c.art);
+      if (wrong) return `${c.version}: ${wrong}`;
+    }
     const next = list[i + 1];
     if (next && !isNewer(c.version, next.version)) return `${c.version} must come before ${next.version}: newest first.`;
     if (next && c.date < next.date) return `${c.version} is dated before ${next.version}.`;
@@ -174,6 +297,7 @@ export function bannerMarkdown({ list = CHANGES, recent = 5 } = {}) {
   if (!top) return '';
   // (the backslash ending the heading line is Markdown's line break: the title gets its own line)
   const lines = ['> [!NOTE]', `> **Latest update: ${md(top.version)} · ${longDate(top.date)}**\\`, `> ${md(top.title)}`, '>', ...top.notes.map((n) => `> - ${md(n)}`)];
+  if (top.example) lines.push('>', `> *For example:* ${md(top.example)}`);
   const earlier = rest.slice(0, recent);
   if (earlier.length) {
     lines.push('', '**Recent updates**', '');

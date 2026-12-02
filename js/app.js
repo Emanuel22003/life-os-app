@@ -49,7 +49,7 @@ import { startReminders } from './reminders.js';
 import { startGoogle } from './google.js';
 import { openWhatsNew } from './whatsnew.js';
 
-const VERSION = 'v0.50';
+const VERSION = 'v0.51';
 
 // Read before any feature module can seed data: tells a first-ever run from an upgrade
 const hadSavedData = hasSavedData();
@@ -1300,19 +1300,29 @@ function hasSavedData() {
   return false;
 }
 
+// What's new (js/whatsnew.js) opens by itself after an update, with everything since `seen`.
+// A little after boot, so the page is drawn under it and screen readers announce it. When
+// something else already has the screen (another dialog, a running tutorial), it doesn't open
+// on top: a message with a What's new button stands in, and Settings → About always has it.
+function showUpdateNotes(seen, tries = 0) {
+  setTimeout(() => {
+    const open = () => openWhatsNew({ current: VERSION, seen });
+    if (!modalOpen() && !tutorialState().running) {
+      if (open()) return;
+    } else if (tries < 3) {
+      showUpdateNotes(seen, tries + 1);
+      return;
+    }
+    toast(`LIFE/OS updated to ${VERSION}`, { duration: 12000, key: 'updated', action: { label: 'What’s new', onClick: open } });
+  }, tries ? 4000 : 800);
+}
+
 function noteVersion() {
   const seen = settings.get().seenVersion;
   // Same version, or an older copy (served from cache) after a newer one: stay quiet
   if (seen && !isNewerVersion(VERSION, seen)) return;
   // A first-ever run has nothing to announce; data without a seen version predates v0.3.
-  // Later than boot, so screen readers have registered the toast region and announce it.
-  // The message stays a while and opens What's new (js/whatsnew.js): what changed since `seen`.
-  if (seen || hadSavedData) {
-    setTimeout(
-      () => toast(`LIFE/OS updated to ${VERSION}`, { duration: 12000, key: 'updated', action: { label: 'What’s new', onClick: () => openWhatsNew({ current: VERSION, seen }) } }),
-      800,
-    );
-  }
+  if (seen || hadSavedData) showUpdateNotes(seen);
   settings.update({ seenVersion: VERSION });
 }
 

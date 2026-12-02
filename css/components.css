@@ -1358,3 +1358,117 @@ textarea.lb-over {
   text-transform: var(--label-case);
   color: var(--text-2);
 }
+
+.wn-example {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.wn-example strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The small picture: a card with lines of boxes, words, labels and keys (never interactive) */
+.wn-art {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-w-sm) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+  user-select: none;
+}
+
+.wn-art-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 20px;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.wn-art-line.is-sub {
+  padding-left: var(--space-6);
+}
+
+.wn-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--accent-ink);
+}
+
+.wn-box.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.wn-art-text {
+  min-width: 0;
+}
+
+.wn-art-text.is-dim {
+  color: var(--text-2);
+}
+
+.wn-art-text.is-done {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+
+.wn-art-gap {
+  flex: 1 1 var(--space-2);
+}
+
+.wn-arrow {
+  color: var(--text-2);
+}
+
+.wn-caret {
+  width: 1.5px;
+  height: 1.1em;
+  background: var(--text);
+}
+
+.wn-key {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+}
+
+.wn-art-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.wn-bar {
+  flex: 1 1 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.wn-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}

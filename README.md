@@ -6,25 +6,28 @@ finance and more. Free, no account, no ads. What you enter stays on your device.
 **Open it: <https://emanuel22003.github.io/life-os-app/>** (on a phone, add it to the Home Screen; on a computer, install it from the address bar).
 
 > [!NOTE]
-> **Latest update: v0.50 · 2 December 2026**\
-> What’s new
+> **Latest update: v0.51 · 2 December 2026**\
+> Update notes that open by themselves
 >
-> - After an update, the message now has a What’s new button that shows what changed.
-> - Settings → About → Version has the same list, with the earlier updates under it.
-> - The project’s page on GitHub opens with a banner for the latest update.
+> - After an update, a box opens by itself and tells you what is new. You don’t have to press anything.
+> - Every update now comes with an example and a small picture, so it is easy to get.
+> - You can read them all again in Settings → About → Version → What’s new.
+>
+> *For example:* LIFE/OS got an update over the weekend. On Monday you open it, the box pops up, you read it in ten seconds, press Got it and carry on.
 
 **Recent updates**
 
-- **v0.49** · 2 December 2026 · Pay-back countdown and reminders: Each item in Finance → To pay back counts the days left to its day, and says so once it is late. Reminders come 3 days before, the day before and on the day, then again while it stays unpaid. A reminder can tick the item for you: press Paid.
-- **v0.48** · 2 December 2026 · To pay back in the Results view: The To pay back checklist also shows when Finance is on its Results tab.
-- **v0.47** · 2 December 2026 · To pay back checklist: Finance has a checklist for things you paid with Klarna or another pay-later service, so you remember to pay them back. It adds up what is left to pay, and Home shows the total and the one to pay first.
-- **v0.46** · 2 December 2026 · Checklists: sub-lists and moving an item: Enter in a sub-checklist gives the next sub-box. Backspace takes it back out. Click in front of a box to put the cursor there: Enter moves the item down a line, Backspace moves it up.
-- **v0.45** · 2 December 2026 · Checklist boxes while you write: In notes and task pages a checklist box shows as you type it, and a click ticks it. Enter makes the next box, Enter on an empty box goes back to text, Shift + Enter makes a sub-box. Empty lines between checklist items stay where you put them.
-- **v0.44** · 25 November 2026 · iPhone app fix: A hidden link no longer shows under the clock in the iPhone app.
-- **v0.43** · 24 November 2026 · Phone polish: The Calendar month is never cut off, and small cards show whole names. Training routines and Calories quick-adds swipe sideways. A tap on the tab you are on goes back to the top.
-- **v0.42** · 24 November 2026 · Groundwork for the iPhone app: In the iPhone app the rest timer, Pomodoro and reminders ring with the app closed.
-- **v0.41** · 17 November 2026 · Calories: Log what you eat, with calories and protein, against a daily goal. Foods you log are remembered, so adding one again takes one tap.
-- **v0.40** · 9 November 2026 · Diary and an always-ready rest timer: Diary: a page a day to write anything, saved as you type, with search. Training’s rest timer shows on every page and rings when rest is over.
+- **v0.50** · 2 December 2026 · See what changed in an update: LIFE/OS can now tell you what an update changed, like the patch notes in a game. The project’s page on GitHub starts with a box that shows the latest update.
+- **v0.49** · 2 December 2026 · Days left on things you owe: Every item in Finance → To pay back shows how many days you have left to pay. LIFE/OS reminds you 3 days before, 1 day before and on the day. If you still haven’t paid, it reminds you again. Press Paid on the reminder and the item is ticked off for you.
+- **v0.48** · 2 December 2026 · To pay back shows in Results too: If your Finance page opens on the Results tab, the To pay back list is there as well.
+- **v0.47** · 2 December 2026 · A list of things to pay back: Finance has a new checklist for things you buy now and pay for later, like Klarna. It adds up how much you still owe. Home shows the total and which one to pay first.
+- **v0.46** · 2 December 2026 · Sub-lists that keep going: In a sub-list, Enter gives you one more sub-box. Backspace takes you back out. Click just in front of a box. Then Enter pushes the item down a line and Backspace pulls it up.
+- **v0.45** · 2 December 2026 · Checkboxes show up as you type: When you write a checklist in a note or on a task page, the box shows right away. Click it to tick it. Enter makes the next box. Enter on an empty box goes back to normal text. Shift + Enter makes a sub-box. Empty lines between items stay where you put them.
+- **v0.44** · 25 November 2026 · iPhone app fix: A stray link no longer shows under the clock in the iPhone app.
+- **v0.43** · 24 November 2026 · Better on small phones: The month name in Calendar is never cut off, and small cards show whole names. Training routines and the quick-add buttons in Calories swipe sideways. Tap the tab you are already on to jump back to the top.
+- **v0.42** · 24 November 2026 · The iPhone app rings when it is closed: In the iPhone app, the rest timer, Pomodoro and reminders ring even when the app is closed.
+- **v0.41** · 17 November 2026 · Calories: Write down what you eat, with calories and protein, and see how close you are to your goal for the day. LIFE/OS remembers foods you have added, so adding one again takes one tap.
+- **v0.40** · 9 November 2026 · A diary, and a rest timer that follows you: Diary: one page for each day where you can write anything. It saves as you type and you can search it. The rest timer in Training shows on every page and rings when your rest is over.
 
 ---
 
