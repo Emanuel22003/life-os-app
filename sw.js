@@ -108,6 +108,8 @@ const CORE = [
   'js/livebox.js',
   'js/livebox.logic.js',
   'js/google.js',
+  'js/changes.js',
+  'js/whatsnew.js',
   'js/google.logic.js',
   'js/google.config.js',
   'js/google.ui.js',

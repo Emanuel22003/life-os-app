@@ -818,10 +818,12 @@ function mount(root) {
   }
 
   /* About */
-  const versionRow = row({ title: 'Version', hint: `LIFE/OS ${shell.version}`, state: true, control: [], keywords: 'update updates new release reload check' });
+  const versionRow = row({ title: 'Version', hint: `LIFE/OS ${shell.version}`, state: true, control: [], keywords: 'update updates new release reload check changes changelog patch notes whats' });
   const versionControl = versionRow.el.querySelector('.st-row-control');
   const checkBtn = button('Check for updates', checkUpdates, { iconName: 'sync' });
-  versionControl.append(checkBtn);
+  // What changed in this version and the ones before it (js/whatsnew.js)
+  const newsBtn = button('What’s new', () => shell.whatsNew());
+  versionControl.append(newsBtn, checkBtn);
   describeByTitle(versionControl, versionRow.id);
   async function checkUpdates() {
     checkBtn.disabled = true;
@@ -833,7 +835,7 @@ function mount(root) {
       versionRow.hint(`LIFE/OS ${shell.version} · Couldn’t check right now (offline?).`);
     } else if (isNewerVersion(latest, shell.version)) {
       versionRow.hint(`LIFE/OS ${shell.version} · ${latest} is ready.`);
-      versionControl.replaceChildren(button(`Reload to ${latest}`, () => location.reload(), { iconName: 'sync', primary: true }));
+      versionControl.replaceChildren(newsBtn, button(`Reload to ${latest}`, () => location.reload(), { iconName: 'sync', primary: true }));
       describeByTitle(versionControl, versionRow.id);
     } else {
       versionRow.hint(`LIFE/OS ${shell.version} · You have the latest version.`);

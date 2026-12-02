@@ -47,8 +47,9 @@ import { allGuidesSeen } from './tour.logic.js';
 import { isNewerVersion, startPage, LEGAL_LINKS } from './features/settings.logic.js';
 import { startReminders } from './reminders.js';
 import { startGoogle } from './google.js';
+import { openWhatsNew } from './whatsnew.js';
 
-const VERSION = 'v0.49';
+const VERSION = 'v0.50';
 
 // Read before any feature module can seed data: tells a first-ever run from an upgrade
 const hadSavedData = hasSavedData();
@@ -1305,7 +1306,13 @@ function noteVersion() {
   if (seen && !isNewerVersion(VERSION, seen)) return;
   // A first-ever run has nothing to announce; data without a seen version predates v0.3.
   // Later than boot, so screen readers have registered the toast region and announce it.
-  if (seen || hadSavedData) setTimeout(() => toast(`LIFE/OS updated to ${VERSION}`, { duration: 5000 }), 800);
+  // The message stays a while and opens What's new (js/whatsnew.js): what changed since `seen`.
+  if (seen || hadSavedData) {
+    setTimeout(
+      () => toast(`LIFE/OS updated to ${VERSION}`, { duration: 12000, key: 'updated', action: { label: 'What’s new', onClick: () => openWhatsNew({ current: VERSION, seen }) } }),
+      800,
+    );
+  }
   settings.update({ seenVersion: VERSION });
 }
 
@@ -1441,6 +1448,7 @@ provideShell({
   pages: NAV.map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })),
   openAppearance: openPicker,
   latestVersion: fetchLatestVersion,
+  whatsNew: () => openWhatsNew({ current: VERSION }),
   storageState: () => storageState,
 });
 
