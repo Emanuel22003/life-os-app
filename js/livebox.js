@@ -3,8 +3,10 @@
 // those characters while you type, so the box shows as it is made (not only once the note is
 // read), and makes it behave like one: a click ticks it, Enter makes the next one, Enter on an
 // empty one goes back to plain text, Shift + Enter makes a sub-box, Backspace at the start of an
-// item removes its box, and "[] " at the start of a line makes one. The rules are in
-// livebox.logic.js; the text itself stays the same plain text (it syncs and reads as before).
+// item removes its box, and "[] " at the start of a line makes one. The caret can stand in front
+// of a box (a click left of it, or ←): there Enter moves the item down a line and Backspace moves
+// it back up. The rules are in livebox.logic.js; the text itself stays the same plain text (it
+// syncs and reads as before).
 //
 // How: a layer over the text box holds the same text in the same type, wrapped the same way.
 // The text box's own letters are made see-through (its caret, selection and spelling marks stay)
@@ -16,7 +18,7 @@
 //   way no event tells (setting .value is noticed by itself).
 
 import { h } from './ui.js';
-import { mirrorHtml, toggleBox, enterAction, backspaceAction, deleteAction, autoBox, snapCaret, leftFromBox } from './livebox.logic.js';
+import { mirrorHtml, toggleBox, enterAction, backspaceAction, deleteAction, typeAction, autoBox, snapCaret, leftFromBox, beforeBox } from './livebox.logic.js';
 
 // What makes text take the room it takes: copied from the text box to the layer
 const COPIED = [
@@ -45,6 +47,12 @@ const IS_IOS = /iPhone|iPad|iPod/.test(globalThis.navigator?.userAgent ?? '') ||
 const IOS_INSET = IS_IOS ? 3 : 0;
 // A click counts as on the box this close around it (px)
 const SLOP = 4;
+// The drawn box reaches this far left of the end of its six characters (em: css/components.css,
+// .lb-box::before, right + width). Left of that is "in front of the box"
+const BOX_REACH = 1.6;
+// …and a click this far left of the text box itself still counts as in front of a box (px): a
+// box at the very left edge (a text box without padding) has no room in front of it otherwise
+const GUTTER = 28;
 
 export function liveBoxes(area) {
   const text = h('div', { class: 'lb-text' });
@@ -57,6 +65,7 @@ export function liveBoxes(area) {
   let applying = false;
   let pressed = false; // a mouse button is down (a selection may be dragged)
   let hit = null; // the line whose box the press began on
+  let front = null; // the line the press began in front of the box of
 
   /* ---- drawing ---- */
 
@@ -163,7 +172,7 @@ export function liveBoxes(area) {
       return;
     }
     if (e.key === 'ArrowLeft' && !e.shiftKey && collapsed()) {
-      // ← from the start of an item's words: past its box, to the end of the line above
+      // ← from the start of an item's words: to the front of its box; from there, the line above
       const to = leftFromBox(area.value, area.selectionStart);
       if (to === null) return;
       e.preventDefault();
@@ -173,7 +182,16 @@ export function liveBoxes(area) {
 
   function onBeforeInput(e) {
     if (broken || applying || e.isComposing || !collapsed()) return;
-    const a = e.inputType === 'deleteContentBackward' ? backspaceAction(area.value, area.selectionStart) : e.inputType === 'deleteContentForward' ? deleteAction(area.value, area.selectionStart) : null;
+    const at = area.selectionStart;
+    // (typed in front of a box: into the item's words)
+    const a =
+      e.inputType === 'deleteContentBackward'
+        ? backspaceAction(area.value, at)
+        : e.inputType === 'deleteContentForward'
+          ? deleteAction(area.value, at)
+          : e.inputType === 'insertText'
+            ? typeAction(area.value, at, e.data)
+            : null;
     if (!a) return;
     e.preventDefault();
     apply(a);
@@ -202,24 +220,48 @@ export function liveBoxes(area) {
 
   /* ---- a click on a box ticks it ---- */
 
-  /** The line whose box is under the point, or null. */
-  function boxUnder(x, y) {
+  /** What is under the point: { line, front } (front: left of the drawn box, in front of it), or null. */
+  function under(x, y) {
     if (broken || layer.hidden) return null;
+    const em = Number.parseFloat(text.style.fontSize) || 16;
     for (const box of text.querySelectorAll('.lb-box')) {
       const r = box.getClientRects()[0];
       if (!r) continue;
       if (y < r.top - SLOP) break; // (the boxes come top to bottom)
-      // (anywhere on its six characters: the box is drawn at their right end)
-      if (y <= r.bottom + SLOP && x >= r.left - SLOP && x <= r.right) return Number(box.dataset.l);
+      if (y > r.bottom + SLOP || x > r.right) continue;
+      // (the box is drawn at the right end of its six characters)
+      return { line: Number(box.dataset.l), front: x < r.right - BOX_REACH * em - 1 };
     }
     return null;
   }
 
+  /** The line whose box is under the point, or null. */
+  function boxUnder(x, y) {
+    const z = under(x, y);
+    return z && !z.front ? z.line : null;
+  }
+
   function onMousedown(e) {
     pressed = true;
-    hit = e.button === 0 && !e.shiftKey ? boxUnder(e.clientX, e.clientY) : null;
+    const z = e.button === 0 && !e.shiftKey ? under(e.clientX, e.clientY) : null;
+    hit = z && !z.front ? z.line : null;
+    front = z && z.front ? z.line : null;
     // On a box: the caret stays where it was (and a phone's keyboard stays down)
     if (hit !== null) e.preventDefault();
+  }
+
+  /** A press just left of the text box, level with a box: the caret goes in front of that box. */
+  function onGutterDown(e) {
+    if (e.button !== 0 || e.shiftKey || e.target === area || broken || layer.hidden) return;
+    if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, label, [contenteditable], [role="button"]')) return;
+    const r = area.getBoundingClientRect();
+    if (e.clientX >= r.left || e.clientX < r.left - GUTTER || e.clientY < r.top || e.clientY > r.bottom) return;
+    const z = under(e.clientX, e.clientY);
+    const to = z ? beforeBox(area.value, z.line) : null;
+    if (to === null) return;
+    e.preventDefault();
+    area.focus({ preventScroll: true });
+    area.setSelectionRange(to, to);
   }
 
   function onClick(e) {
@@ -237,8 +279,17 @@ export function liveBoxes(area) {
 
   const onMouseup = () => {
     pressed = false;
+    const line = front;
+    front = null;
     // (after the browser has set the caret from this click)
-    setTimeout(snap, 0);
+    setTimeout(() => {
+      // A click left of a box: the caret goes in front of it (nothing was dragged over)
+      if (line !== null && !broken && document.activeElement === area && collapsed()) {
+        const to = beforeBox(area.value, line);
+        if (to !== null) area.setSelectionRange(to, to);
+      }
+      snap();
+    }, 0);
   };
   const onSelection = () => snap();
   let looking = 0;
@@ -276,6 +327,7 @@ export function liveBoxes(area) {
   area.addEventListener('keyup', snap);
   area.addEventListener('focus', onLook);
   window.addEventListener('mouseup', onMouseup);
+  window.addEventListener('mousedown', onGutterDown);
   document.addEventListener('selectionchange', onSelection);
   // Another look, light or dark, a font arriving: the type or the color changed
   window.addEventListener('lifeos:skin', onLook);
@@ -305,6 +357,7 @@ export function liveBoxes(area) {
       area.removeEventListener('keyup', snap);
       area.removeEventListener('focus', onLook);
       window.removeEventListener('mouseup', onMouseup);
+      window.removeEventListener('mousedown', onGutterDown);
       document.removeEventListener('selectionchange', onSelection);
       window.removeEventListener('lifeos:skin', onLook);
       document.fonts?.removeEventListener?.('loadingdone', onLook);

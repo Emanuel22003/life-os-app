@@ -4,11 +4,14 @@
 // starts with "- [ ] " (or "- [x] " once ticked). While writing, js/livebox.js draws a real box
 // over those six characters, so the box shows as it is made; this file decides what the keys do
 // around one:
-//   Enter            the next box under this one; on an empty box, back to plain text (an empty
-//                    sub-box first becomes a box one level up)
+//   Enter            the next box under this one; on an empty box, back to plain text. An empty
+//                    sub-box stays a sub-box (it moves down a line): only Backspace takes it out
 //   Shift + Enter    a sub-box under this item, one level in
 //   Backspace        at the start of an item: the box goes (a sub-box first moves one level up)
 //   "[] " or "[ ] "  typed at the start of a line: becomes a box
+// The caret can also stand in front of a box (never inside it). There, Enter moves the whole item
+// down a line, Backspace moves it up into an empty line above (against text it stays), and what
+// is typed goes into the item's words.
 // Every answer is one replacement { from, to, text, caret } of the text (so the editor types it
 // and Undo takes it back), or null when the key should do what it always does.
 
@@ -137,6 +140,9 @@ export function enterAction(value, at, { shift = false } = {}) {
   const before = s.slice(start, at);
   const after = s.slice(at, end);
   const item = ITEM.exec(s.slice(start, end));
+  // In front of a box: the whole item moves down a line (the caret stays with it)
+  const box = boxAt(s, at);
+  if (box && at <= box.start + box.indent) return { from: start, to: start, text: '\n', caret: at + 1 };
   if (shift) {
     // A sub-item under this one (of the same kind), with whatever stood after the caret
     if (!item || at < start + item[0].length) return null;
@@ -147,7 +153,9 @@ export function enterAction(value, at, { shift = false } = {}) {
   const action = continueList(before, after);
   if (!action) return null;
   if (action.insert) return { from: at, to: at, text: action.insert, caret: at + action.insert.length };
-  // An empty item: a sub-item moves one level up and stays an item; at the left edge the list ends
+  // An empty sub-box stays a sub-box, one line down: Enter never leaves a sub-list (Backspace does)
+  if (box && box.indent) return { from: start, to: start, text: '\n', caret: at + 1 };
+  // An empty sub-bullet moves one level up and stays an item; at the left edge the list ends
   if (item && item[1] && !/[>]/.test(before)) {
     const indent = outdented(item[1]);
     return { from: start, to: start + item[1].length, text: indent, caret: at - (item[1].length - indent.length) };
@@ -157,12 +165,21 @@ export function enterAction(value, at, { shift = false } = {}) {
 
 /**
  * Backspace with the caret at `at` (nothing selected): at the start of a checklist item's
- * words the box goes (a sub-box first moves one level up). null: an ordinary Backspace.
+ * words the box goes (a sub-box first moves one level up). In front of the box the item moves
+ * up into an empty line above; against text (or the top) it stays. null: an ordinary Backspace.
  */
 export function backspaceAction(value, at) {
   const s = String(value ?? '');
   const box = boxAt(s, at);
-  if (!box || at !== box.start + box.end) return null;
+  if (!box) return null;
+  if (at <= box.start + box.indent) {
+    const stay = { from: at, to: at, text: '', caret: at };
+    if (box.start === 0) return stay;
+    const above = lineStartOf(s, box.start - 1);
+    if (s.slice(above, box.start - 1).trim()) return stay;
+    return { from: above, to: box.start, text: '', caret: at - (box.start - above) };
+  }
+  if (at !== box.start + box.end) return null;
   if (box.indent) {
     const indent = s.slice(box.start, box.start + box.indent);
     const next = outdented(indent);
@@ -177,6 +194,13 @@ export function backspaceAction(value, at) {
  */
 export function deleteAction(value, at) {
   const s = String(value ?? '');
+  // In front of a box: the box goes (a sub-box first moves one level up), the caret stays in front
+  const here = boxAt(s, at);
+  if (here && at <= here.start + here.indent) {
+    if (!here.indent) return { from: here.start, to: here.start + here.end, text: '', caret: here.start };
+    const next = outdented(s.slice(here.start, here.start + here.indent));
+    return { from: here.start, to: here.start + here.indent, text: next, caret: here.start + next.length };
+  }
   if (s[at] !== '\n') return null;
   const box = boxAt(s, at + 1);
   if (!box) return null;
@@ -197,22 +221,48 @@ export function autoBox(value, at) {
 }
 
 /**
- * Where a caret at `at` may stand: a checklist line's indent and its "- [ ] " are one thing (the
- * box), so a caret inside them goes to the start of the words. -> `at`, or the place to move to.
+ * Typed with the caret in front of a box: the words go into the item (in front of the box they
+ * would turn it back into "- [ ]" text). -> the replacement, or null (typed where the caret is).
+ */
+export function typeAction(value, at, data) {
+  const s = String(value ?? '');
+  const text = String(data ?? '');
+  const box = boxAt(s, at);
+  if (!box || at > box.start + box.indent || !text || text.includes('\n')) return null;
+  const words = box.start + box.end;
+  return { from: words, to: words, text, caret: words + text.length };
+}
+
+/** The place in front of the box of line `n` (after its indent), or null when that line has no box. */
+export function beforeBox(value, n) {
+  const s = String(value ?? '');
+  const start = lineOffset(s, n);
+  if (start === -1) return null;
+  const box = boxAt(s, start);
+  return box ? box.start + box.indent : null;
+}
+
+/**
+ * Where a caret at `at` may stand on a checklist line: in front of the box (after the indent) or
+ * in the words, never inside the indent or the "- [ ] " itself. -> `at`, or the place to move to.
  */
 export function snapCaret(value, at) {
   const box = boxAt(value, at);
   if (!box) return at;
+  const front = box.start + box.indent;
   const words = box.start + box.end;
+  if (at <= front) return front;
   return at < words ? words : at;
 }
 
 /**
- * ← (or a word / line jump left) from the start of an item's words: the caret goes to the end
- * of the line above, past the box. -> the place, or null (an ordinary ←).
+ * ← (or a word / line jump left): from the start of an item's words to the front of its box;
+ * from the front of a sub-box to the end of the line above. -> the place, or null (an ordinary ←).
  */
 export function leftFromBox(value, at) {
   const box = boxAt(value, at);
-  if (!box || at !== box.start + box.end || box.start === 0) return null;
-  return box.start - 1;
+  if (!box) return null;
+  if (at === box.start + box.end) return box.start + box.indent;
+  if (at === box.start + box.indent && box.indent && box.start > 0) return box.start - 1;
+  return null;
 }
