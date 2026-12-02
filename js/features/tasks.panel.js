@@ -10,7 +10,7 @@
 
 import { h, icon, registerIcon, toast, checkButton, setChecked, isTyping, modalOpen, menuOpen } from '../ui.js';
 import { renderMarkdown, toggleTask as toggleLine } from './notes.markdown.js';
-import { continueList } from './notes.logic.js';
+import { liveBoxes } from '../livebox.js';
 import { saveImage, imageUrl } from '../files.js';
 import { imageMarkup, isImageType, IMAGE_TYPES } from '../files.logic.js';
 import { insertBlock, toggleLinePrefix, wrapSelection, linkMarkup } from './tasks.panel.logic.js';
@@ -135,6 +135,8 @@ export function createTaskPanel({ getTask, chipsFor, remindFor = null, onTitle, 
     onClick: () => close(),
   });
   document.body.append(scrim, el);
+  // Checklists show as boxes while writing, and Enter / Shift + Enter / Backspace work on them
+  const live = liveBoxes(text);
 
   /* ---- filling and drawing ---- */
 
@@ -309,21 +311,7 @@ export function createTaskPanel({ getTask, chipsFor, remindFor = null, onTitle, 
       if (!e.repeat) edit(linkMarkup);
       return;
     }
-    // Enter in a list or checklist starts the next item (or ends the list on an empty one)
-    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
-    const { selectionStart: start, selectionEnd: end, value } = text;
-    if (start !== end) return;
-    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-    const lineEnd = value.indexOf('\n', start);
-    const action = continueList(value.slice(lineStart, start), value.slice(start, lineEnd === -1 ? value.length : lineEnd));
-    if (!action) return;
-    e.preventDefault();
-    if (action.clear) {
-      text.setSelectionRange(start - action.clear, start);
-      typeText('');
-    } else {
-      typeText(action.insert);
-    }
+    // (Enter in a list or checklist, Shift + Enter for a sub-item: js/livebox.js)
   });
 
   // Leaving the page (not for one of its tools): it is saved and drawn again
@@ -527,6 +515,7 @@ export function createTaskPanel({ getTask, chipsFor, remindFor = null, onTitle, 
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pagehide', onHide);
       wide?.removeEventListener?.('change', onWide);
+      live.destroy();
       el.remove();
       scrim.remove();
     },

@@ -105,6 +105,8 @@ const CORE = [
   'js/reminders.plan.js',
   'js/reminders.ui.js',
   'js/sounds.js',
+  'js/livebox.js',
+  'js/livebox.logic.js',
   'js/google.js',
   'js/google.logic.js',
   'js/google.config.js',

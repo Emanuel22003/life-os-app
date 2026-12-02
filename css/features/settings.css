@@ -305,6 +305,11 @@
   font-weight: 500;
 }
 
+/* A connected Google account (its calendars' switches follow as sub rows); an address can be long */
+.st-row--account .st-row-title {
+  overflow-wrap: anywhere;
+}
+
 .st-row-title {
   font-weight: 600;
   color: var(--text);

@@ -316,7 +316,7 @@ const FULL = [
     page: 'notes',
     title: 'Write or read',
     target: '.nt-seg',
-    text: 'Edit to write, Preview to read. Simple marks work: # for a heading, - for a list, [ ] for a checklist.',
+    text: 'Edit to write, Preview to read. Simple marks work: # for a heading, - for a list, [] and a space for a checklist box (Enter makes the next one, Shift + Enter a sub-box).',
     ifMissing: 'skip',
   },
 

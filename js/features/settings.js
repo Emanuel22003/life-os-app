@@ -18,7 +18,7 @@ import { SITE_URL } from '../origin.js';
 import { syncConfig, syncStatus, onSyncStatus, disconnect } from '../sync.js';
 import { openSyncPanel, syncLabel } from '../sync.panel.js';
 import { describeCounts } from '../sync.logic.js';
-import { googleReady, googleState, googleStatus, subscribeGoogle, connectGoogle, refreshGoogle, setCalendarOn, disconnectGoogle } from '../google.js';
+import { googleReady, googleState, googleStatus, googleWaiting, subscribeGoogle, connectGoogle, refreshGoogle, setCalendarOn, disconnectGoogle } from '../google.js';
 import { updatedText, problemText } from '../google.logic.js';
 import { pomodoroApi } from './pomodoro.js';
 import { remindersApi } from '../reminders.js';
@@ -682,17 +682,18 @@ function mount(root) {
   }
 
   /* Google Calendar (this device): connect, which calendars show, refresh, disconnect */
-  const googleRow = row({ key: 'google', title: 'Connection', hint: '', state: true, control: [], keywords: 'gmail account connect sign in disconnect refresh events' });
+  const googleRow = row({ key: 'google', title: 'Connection', hint: '', state: true, control: [], keywords: 'gmail account accounts connect sign in disconnect refresh events add another work personal second multiple' });
   const googleControl = googleRow.el.querySelector('.st-row-control');
   const googleList = h('div', { class: 'st-gcal-list' });
-  const googleCals = new Map(); // calendar id -> { el, sw }
+  const googleCals = new Map(); // account + calendar id (or an account alone) -> { el, sw, row }
   let googleSig = '';
   let googleListSig = '';
   function paintGoogle() {
     const g = googleState();
     const st = googleStatus();
+    const waiting = googleWaiting();
     const busy = st.state === 'busy';
-    const sig = JSON.stringify([googleReady(), g.connected, g.account, g.updatedAt, st, Math.floor(Date.now() / 60000)]);
+    const sig = JSON.stringify([googleReady(), g.accounts, g.updatedAt, st, waiting, Math.floor(Date.now() / 60000)]);
     if (sig !== googleSig) {
       googleSig = sig;
       const problem = st.problem && !busy ? ` ${problemText(st.problem)}` : '';
@@ -700,53 +701,72 @@ function mount(root) {
         googleRow.hint('Not set up in this copy of LIFE/OS yet.');
         googleControl.replaceChildren();
       } else if (!g.connected) {
-        googleRow.hint(busy ? 'Waiting for Google…' : `See your Google Calendar’s events in LIFE/OS (read-only). Google’s window asks which account, and lets LIFE/OS see your calendars. The events stay on this device: they don’t sync and aren’t in backups.${problem}`, { state: busy || !!problem });
+        googleRow.hint(busy ? 'Waiting for Google…' : `See your Google Calendar’s events in LIFE/OS (read-only). Google’s window asks which account, and lets LIFE/OS see your calendars. You can add more accounts after the first (a personal and a work one). The events stay on this device: they don’t sync and aren’t in backups.${problem}`, { state: busy || !!problem });
         const connect = button(busy ? 'Connecting…' : 'Connect', () => connectGoogle(), { iconName: 'calendar', primary: true });
         connect.disabled = busy;
         googleControl.replaceChildren(connect);
       } else {
-        googleRow.hint(`${g.account ? `Connected: ${g.account}` : 'Connected'} · ${busy ? 'Updating…' : updatedText(g.updatedAt)}.${problem}`, { state: true });
+        const who = g.accounts.length > 1 ? `${g.accounts.length} accounts connected` : `Connected: ${g.accounts[0]}`;
+        const wait = waiting.length && !busy && !problem ? ` ${waiting.length > 1 ? 'Some accounts need' : waiting.length === g.accounts.length && g.accounts.length === 1 ? 'It needs' : 'One account needs'} Google’s window again: press Refresh.` : '';
+        googleRow.hint(`${who} · ${busy ? 'Updating…' : updatedText(g.updatedAt)}.${problem}${wait}`, { state: true });
         const refresh = button('Refresh', () => refreshGoogle({ tap: true }), { iconName: 'sync' });
+        const add = button('Add account', () => connectGoogle(), { iconName: 'plus' });
         refresh.disabled = busy;
-        googleControl.replaceChildren(refresh, button('Disconnect', confirmGoogleDisconnect));
+        add.disabled = busy;
+        googleControl.replaceChildren(refresh, add);
       }
       describeByTitle(googleControl, googleRow.id);
     }
-    // One switch per calendar (rebuilt only when the list changes, so focus stays on a switch)
+    // Under it, each account (with Disconnect) and one switch per calendar of it (rebuilt only when
+    // the list changes, so focus stays on a switch)
     const cals = g.connected ? g.calendars : [];
-    const listSig = JSON.stringify(cals.map((c) => [c.id, c.name, c.primary]));
+    const calKey = (c) => `${c.account}\n${c.id}`;
+    const listSig = JSON.stringify([g.accounts, waiting, cals.map((c) => [c.account, c.id, c.name, c.primary])]);
     if (listSig !== googleListSig) {
       googleListSig = listSig;
       googleCals.clear();
-      for (const c of cals) {
-        let sw;
-        const r = row({
-          key: 'gcal',
-          title: c.name,
-          hint: c.primary ? 'Your main calendar.' : '',
-          control: (id) => {
-            sw = switchControl(id, (on) => setCalendarOn(c.id, on));
-            return sw.el;
-          },
+      for (const account of g.connected ? g.accounts : []) {
+        const head = row({
+          key: 'gacc',
+          title: account,
+          hint: waiting.includes(account) ? 'Needs Google’s window again: press Refresh. Its events stay as they were until then.' : '',
+          control: button('Disconnect', () => confirmGoogleDisconnect(account)),
+          keywords: 'google account gmail disconnect remove sign out',
         });
-        r.el.classList.add('st-row--sub');
-        googleCals.set(c.id, { el: r.el, sw, row: r });
+        head.el.classList.add('st-row--account');
+        describeByTitle(head.el.querySelector('.st-row-control'), head.id);
+        googleCals.set(account, { el: head.el, sw: null, row: head });
+        for (const c of cals.filter((x) => x.account === account)) {
+          let sw;
+          const r = row({
+            key: 'gcal',
+            title: c.name,
+            hint: c.primary ? 'Your main calendar.' : '',
+            control: (id) => {
+              sw = switchControl(id, (on) => setCalendarOn(c.account, c.id, on));
+              return sw.el;
+            },
+          });
+          r.el.classList.add('st-row--sub');
+          googleCals.set(calKey(c), { el: r.el, sw, row: r });
+        }
       }
       googleList.replaceChildren(...[...googleCals.values()].map((x) => x.el));
       refilter();
     }
-    for (const c of cals) googleCals.get(c.id)?.sw.set(c.on);
+    for (const c of cals) googleCals.get(calKey(c))?.sw?.set(c.on);
   }
-  async function confirmGoogleDisconnect() {
+  async function confirmGoogleDisconnect(account) {
+    const last = googleState().accounts.length <= 1;
     const yes = await confirmDialog({
-      title: 'Disconnect Google Calendar?',
-      message: 'Its events leave LIFE/OS on this device, and LIFE/OS gives back its access. Nothing changes in your Google Calendar. (LIFE/OS also shows in your Google Account’s security settings under third-party connections, where you can remove it too.)',
+      title: last ? 'Disconnect Google Calendar?' : `Disconnect ${account}?`,
+      message: `${last ? 'Its events leave' : 'This account’s events leave'} LIFE/OS on this device, and LIFE/OS gives back its access. Nothing changes in your Google Calendar. (LIFE/OS also shows in your Google Account’s security settings under third-party connections, where you can remove it too.)`,
       confirmLabel: 'Disconnect',
       danger: false,
     });
     if (!yes) return;
-    disconnectGoogle();
-    toast('Google Calendar disconnected on this device.');
+    disconnectGoogle(account);
+    toast(last ? 'Google Calendar disconnected on this device.' : `${account} disconnected on this device.`);
   }
 
   /* Sync & backup */

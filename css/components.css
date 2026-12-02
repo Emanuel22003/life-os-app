@@ -1193,3 +1193,101 @@ input:is([type="date"], [type="time"])::-webkit-calendar-picker-indicator {
   letter-spacing: 0;
   text-transform: none;
 }
+
+/* ==========================================================================
+   Checklists while you write (js/livebox.js): a layer over a note's or a task page's text box
+   holds the same text in the same type, with each "- [ ] " drawn as a box. The text box's own
+   letters are see-through while the layer shows (its caret, selection and spelling marks stay).
+   ========================================================================== */
+
+.lb-host {
+  position: relative;
+}
+
+.lb-layer {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lb-layer[hidden] {
+  display: none;
+}
+
+/* Wrapped exactly as a text box wraps */
+.lb-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+textarea.lb-on {
+  -webkit-text-fill-color: transparent;
+}
+
+textarea.lb-on::placeholder {
+  -webkit-text-fill-color: currentColor;
+}
+
+/* Selected text keeps its own color (the layer's), on a tint instead of the solid accent */
+textarea.lb-on::selection {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+textarea.lb-over {
+  cursor: pointer;
+}
+
+/* The six characters stay (so the words after them start where the text box's do), unseen,
+   with the box drawn at their right end, a little before the words (in a typewriter face the six
+   are wide: at their left the box stood far from its words) */
+.lb-box {
+  position: relative;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.lb-box::before {
+  content: "";
+  position: absolute;
+  right: 0.55em;
+  top: 50%;
+  box-sizing: border-box;
+  width: 1.05em;
+  height: 1.05em;
+  transform: translateY(-50%);
+  border: 1px solid var(--text-3);
+  border-radius: var(--radius-xs);
+}
+
+.lb-box.is-done::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.lb-box.is-done::after {
+  content: "";
+  position: absolute;
+  right: 0.8em;
+  top: 50%;
+  width: 0.55em;
+  height: 0.3em;
+  margin-top: -0.28em;
+  border: solid var(--accent-ink);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.lb-done {
+  color: var(--text-3);
+  -webkit-text-fill-color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}

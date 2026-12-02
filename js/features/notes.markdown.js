@@ -7,7 +7,8 @@
 //
 // Supported: # … ###### headings, paragraphs (single newlines become <br>),
 // **bold**, *italic*, ***both***, ~~strike~~, `code`, ``` / ~~~ fenced blocks,
-// - * + bullet lists, 1. ordered lists, nesting by indentation, task items
+// - * + bullet lists, 1. ordered lists, nesting by indentation (empty lines left between items
+// or blocks show as that much room: a list with gaps reads as it was written), task items
 // "- [ ]" / "- [x]", > blockquotes (nestable), --- rules, [text](url) links,
 // bare https:// autolinks and backslash escapes. With { images: true } (a task's page) a line that
 // is only ![caption](lifeos-img:<id>) becomes a picture block: a <figure data-img> the page fills
@@ -16,6 +17,8 @@
 import { escapeHtml } from '../ui.js';
 
 const MAX_QUOTE_DEPTH = 8;
+// The most empty lines shown as room in one place
+const MAX_GAP = 8;
 
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w#+.-]*)/;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(\S.*)$/;
@@ -75,6 +78,15 @@ function renderBlocks(lines, offset, depth, opts) {
   const lists = []; // open lists, innermost last: { tag, indent }
   const nextFilled = nextFilledLines(lines);
   let para = [];
+  // Empty lines left on purpose show as room: `blanks` counts them up to the next line with
+  // something on it, whose `gap` it becomes. A new block after more than one gets the rest as a
+  // spacer (one empty line is what always parts two blocks); a list item after any gets them all.
+  let blanks = 0;
+  let gap = 0;
+  const spacer = () => {
+    if (gap > 1 && out.length) out.push(`<div class="nt-gap" style="--gap:${Math.min(gap - 1, MAX_GAP)}" aria-hidden="true"></div>`);
+    gap = 0;
+  };
 
   const flushPara = () => {
     if (!para.length) return;
@@ -91,11 +103,16 @@ function renderBlocks(lines, offset, depth, opts) {
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
+    if (line.trim()) {
+      gap = blanks;
+      blanks = 0;
+    }
 
     const fence = FENCE_OPEN.exec(line);
     if (fence && !(fence[1][0] === '`' && line.trim().slice(fence[1].length).includes('`'))) {
       flushPara();
       closeLists();
+      spacer();
       const marker = fence[1];
       const close = new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}[ \\t]*$`);
       const code = [];
@@ -111,6 +128,7 @@ function renderBlocks(lines, offset, depth, opts) {
     }
 
     if (!line.trim()) {
+      blanks += 1;
       flushPara();
       // A blank line between two items keeps the same list going.
       const next = lists.length && nextFilled[i] !== -1 ? lines[nextFilled[i]] : '';
@@ -121,6 +139,7 @@ function renderBlocks(lines, offset, depth, opts) {
     if (RULE.test(line)) {
       flushPara();
       closeLists();
+      spacer();
       out.push('<hr>');
       continue;
     }
@@ -129,6 +148,7 @@ function renderBlocks(lines, offset, depth, opts) {
     if (picture) {
       flushPara();
       closeLists();
+      spacer();
       out.push(figure(picture[2], picture[1].trim()));
       continue;
     }
@@ -137,6 +157,7 @@ function renderBlocks(lines, offset, depth, opts) {
     if (heading) {
       flushPara();
       closeLists();
+      spacer();
       const level = heading[1].length;
       out.push(`<h${level}>${inline(headingText(heading[2]))}</h${level}>`);
       continue;
@@ -145,6 +166,7 @@ function renderBlocks(lines, offset, depth, opts) {
     if (QUOTE.test(line)) {
       flushPara();
       closeLists();
+      spacer();
       const start = i;
       const inner = [];
       while (i < lines.length && QUOTE.test(lines[i])) {
@@ -180,12 +202,17 @@ function renderBlocks(lines, offset, depth, opts) {
       } else {
         top = null; // first item, or deeper indentation: nest inside the open <li>
       }
+      // In a list that goes on, the empty lines above an item are room above it; a list that
+      // starts here is a new block
+      const room = lists.length ? Math.min(gap, MAX_GAP) : 0;
+      if (lists.length) gap = 0;
+      else spacer();
       if (!top) {
         const start = ordered ? parseInt(item[2], 10) : 1;
         out.push(ordered && start !== 1 ? `<ol start="${start}">` : `<${tag}>`);
         lists.push({ tag, indent });
       }
-      out.push(listItem(item[3], offset + i, opts));
+      out.push(listItem(item[3], offset + i, opts, room));
       continue;
     }
 
@@ -196,6 +223,7 @@ function renderBlocks(lines, offset, depth, opts) {
     }
 
     closeLists();
+    if (!para.length) spacer();
     para.push(line);
   }
 
@@ -204,15 +232,17 @@ function renderBlocks(lines, offset, depth, opts) {
   return out.join('');
 }
 
-function listItem(content, lineNo, opts) {
+// room: the empty lines left above the item (shown as that much room)
+function listItem(content, lineNo, opts, room = 0) {
   const task = opts.tasks ? TASK.exec(content) : null;
-  if (!task) return `<li>${inline(content)}`;
+  const gap = room > 0 ? ` style="--gap:${room}"` : '';
+  if (!task) return `<li${room > 0 ? ' class="nt-gapped"' : ''}${gap}>${inline(content)}`;
   const done = task[1] !== ' ';
   const text = task[2] ?? '';
   // A bare "- [ ]" still needs an accessible name.
   const name = text.trim() ? '' : ' aria-label="Empty task"';
   return (
-    `<li class="nt-task${done ? ' is-done' : ''}">` +
+    `<li class="nt-task${done ? ' is-done' : ''}${room > 0 ? ' nt-gapped' : ''}"${gap}>` +
     `<label class="nt-task-label">` +
     `<input type="checkbox" class="nt-task-box" data-line="${lineNo}"${done ? ' checked' : ''}${name}>` +
     `<span class="nt-task-text">${inline(text)}</span>` +

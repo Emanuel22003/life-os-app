@@ -21,7 +21,7 @@
 
     <main id="main">
       <h1>Privacy policy</h1>
-      <p class="meta">Last updated: <time data-legal="updated" datetime="2026-11-02">2 November 2026</time></p>
+      <p class="meta">Last updated: <time data-legal="updated" datetime="2026-11-02">1 December 2026</time></p>
       <p class="draft" data-legal-draft role="note">Draft: the parts marked [FILL IN] are not filled in yet, so this page is not final.</p>
 
       <section class="summary" aria-labelledby="summary">
@@ -201,14 +201,21 @@
         sign-in from Google (<code>accounts.google.com</code>), and Google asks in its own window which account to use and whether
         LIFE/OS may see your calendars. That permission is read-only: LIFE/OS can't change or delete anything in your Google Calendar.
         Google then gives the app on your device an access that lasts about an hour. It is kept in the app's memory only, never saved,
-        and a tap asks Google for a new one when it has run out.
+        and a tap asks Google for a new one when it has run out. You can connect more than one Google account (a personal and a
+        work one, say) with <em>Add account</em>; each is asked for and kept in the same way, and each can be disconnected on its own.
+      </p>
+      <p>
+        In the iPhone app, Google's sign-in page opens in the phone's browser sheet instead of a window, and Google also gives the
+        app a renewal key, so it doesn't have to ask you again every hour. That key is kept on the phone only, never synced and
+        not in backups. The app sends it to Google (<code>oauth2.googleapis.com</code>) to renew the access, and <em>Disconnect</em>
+        or <em>Delete all my data</em> removes it.
       </p>
       <p>
         With it, the app on your device reads your calendars' names and the events of last month, the next six months and any other
         period you look at from Google's Calendar API (<code>www.googleapis.com</code>). It keeps a copy on that device to show them in
         the Calendar and on Home. The copy is not synced and not included in backups, and <em>Delete all my data</em> removes it. While
-        you are connected, Google's sign-in loads each time the app opens. So Google receives your IP address and browser details
-        then, and when the app reads your events.
+        you are connected, Google's sign-in loads each time the app opens (in the iPhone app, the access is renewed instead). So
+        Google receives your IP address and browser details then, and when the app reads your events.
       </p>
       <p>
         This happens under your own agreement with Google (Google's

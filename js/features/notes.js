@@ -51,7 +51,6 @@ import {
   countWords,
   countChars,
   groupDigits,
-  continueList,
   pickNeighbor,
   clip,
   findSection,
@@ -89,6 +88,8 @@ import { paintColor, colorButton, colorKey } from '../colors.js';
 import { splitText, copyName, pasteName } from '../contextmenu.logic.js';
 import { createBoard } from './notes.board.js';
 import { renderMarkdown, toggleTask } from './notes.markdown.js';
+import { liveBoxes } from '../livebox.js';
+import { toggleLinePrefix } from './tasks.panel.logic.js';
 import {
   ALT_KEY,
   hint,
@@ -718,6 +719,21 @@ function mount(root) {
     { type: 'button', class: 'btn btn--ghost btn--icon btn--sm nt-delete', 'aria-label': 'Delete note', title: 'Delete note (Undo in the toast)', onClick: () => deleteCurrent() },
     icon('trash'),
   );
+  // A checklist box on the line the caret is on (or on every selected line; off again when they
+  // all have one). Typing "[] " at the start of a line makes one too (js/livebox.js)
+  const checkBtn = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn--ghost btn--icon btn--sm nt-check',
+      'aria-label': 'Checklist',
+      title: 'Checklist: a box on this line (or type [] and a space)',
+      // The text keeps its caret and selection while the button is clicked
+      onPointerdown: (e) => e.preventDefault(),
+      onClick: () => makeChecklist(),
+    },
+    icon('check-square'),
+  );
   // Color coding: the open note's color
   const colorBtn = colorButton({ title: 'Note color', className: 'nt-color', onPick: (c) => setNoteColor(ui.editorId, c) });
   colorBtn.el.dataset.ccFor = 'notes';
@@ -794,6 +810,9 @@ function mount(root) {
     h('div', { class: 'nt-pane' }, bodyInput, previewEl),
   );
 
+  // Checklists show as boxes while writing, and Enter / Shift + Enter / Backspace work on them
+  const live = liveBoxes(bodyInput);
+
   // No note open (an empty view): a quiet slot instead of a stale note.
   const editorEmpty = h('div', { class: 'nt-editor-empty' }, emptyState({ icon: 'note', title: 'No note open', text: ' ' }));
   const editorEmptyText = editorEmpty.querySelector('.empty-text');
@@ -807,6 +826,7 @@ function mount(root) {
       backBtn,
       h('div', { class: 'seg nt-seg', role: 'group', 'aria-label': 'Editor mode' }, editBtn, previewBtn),
       h('span', { class: 'spacer' }),
+      checkBtn,
       colorBtn.el,
       pinBtn,
       deleteBtn,
@@ -1434,8 +1454,26 @@ function mount(root) {
     flushSave();
   }
 
-  function insertText(text) {
-    // execCommand keeps the native undo stack; fall back where it is unsupported.
+  /** The toolbar's Checklist button: boxes on the caret's line or the selected lines. */
+  function makeChecklist() {
+    if (!ui.editorId) return;
+    const wasEditing = editorMode === 'edit' && document.activeElement === bodyInput;
+    if (!wasEditing) {
+      setMode('edit', { focus: true });
+      bodyInput.focus({ preventScroll: true });
+      // Coming from the note as it reads: the box goes on a new line at the end
+      const end = bodyInput.value.length;
+      bodyInput.setSelectionRange(end, end);
+      if (bodyInput.value && !bodyInput.value.endsWith('\n')) typeInBody('\n');
+    }
+    const change = toggleLinePrefix(bodyInput.value, bodyInput.selectionStart, bodyInput.selectionEnd, '- [ ] ');
+    bodyInput.setSelectionRange(change.from, change.to);
+    typeInBody(change.text);
+    bodyInput.setSelectionRange(change.select[0], change.select[1]);
+  }
+
+  /** Type `text` in place of the body's selection, so the browser's Undo takes it back. */
+  function typeInBody(text) {
     let ok = false;
     try {
       ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete');
@@ -1456,20 +1494,7 @@ function mount(root) {
       releaseEditor();
       return;
     }
-    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
-    const { selectionStart: start, selectionEnd: end, value } = bodyInput;
-    if (start !== end) return;
-    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-    const lineEnd = value.indexOf('\n', start);
-    const action = continueList(value.slice(lineStart, start), value.slice(start, lineEnd === -1 ? value.length : lineEnd));
-    if (!action) return;
-    e.preventDefault();
-    if (action.clear) {
-      bodyInput.setSelectionRange(start - action.clear, start);
-      insertText('');
-    } else {
-      insertText(action.insert);
-    }
+    // (Enter in a list or checklist, Shift + Enter for a sub-item: js/livebox.js)
   }
 
   function onTitleKey(e) {
@@ -2636,6 +2661,7 @@ function mount(root) {
     noteDrag.destroy();
     board.destroy();
     nav.destroy();
+    live.destroy();
     flushSave();
     dropIfBlank(ui.editorId);
     stopDay();

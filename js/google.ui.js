@@ -4,7 +4,7 @@
 
 import { h, icon, registerIcon, openModal } from './ui.js';
 import { viewTitle } from './features/calendar.logic.js';
-import { googleState, googleStatus, googleEvent, refreshGoogle } from './google.js';
+import { googleState, googleStatus, googleWaiting, googleEvent, refreshGoogle } from './google.js';
 import { updatedText, problemText } from './google.logic.js';
 
 // From an online calendar: the app's mark for Google's events (Show menu, sheet, bar, Settings)
@@ -21,7 +21,10 @@ export function whenText(occ) {
 export function openGoogleEvent(occ, { onClose } = {}) {
   const ev = occ && googleEvent(occ.eventId);
   if (!ev) return null;
-  const cal = googleState().calendars.find((c) => c.id === ev.calendarId);
+  const g = googleState();
+  const cal = g.calendars.find((c) => c.id === ev.calendarId && c.account === ev.account) ?? g.calendars.find((c) => c.id === ev.calendarId);
+  // With several accounts connected, which one it comes from (unless the calendar is named after it)
+  const from = cal && g.accounts.length > 1 && cal.account && cal.account !== cal.name ? `${cal.name} (${cal.account})` : cal?.name;
   const line = (name, text) => h('p', { class: 'gcal-sheet-row' }, icon(name, { size: 14 }), h('span', null, text));
   let m = null;
   const close = h('button', { type: 'button', class: 'btn btn--primary', onClick: () => m.close() }, 'Close');
@@ -33,7 +36,7 @@ export function openGoogleEvent(occ, { onClose } = {}) {
       { class: 'gcal-sheet-body' },
       line('clock', whenText(occ)),
       occ.location ? line('map-pin', occ.location) : null,
-      line('cloud', cal ? `Google Calendar · ${cal.name}` : 'Google Calendar'),
+      line('cloud', from ? `Google Calendar · ${from}` : 'Google Calendar'),
       ev.notes ? h('p', { class: 'gcal-sheet-notes' }, ev.notes) : null,
       h('p', { class: 'gcal-sheet-hint' }, 'From your Google Calendar. LIFE/OS shows it; change or delete it in Google Calendar.'),
     ),
@@ -55,12 +58,16 @@ export function googleBar({ range = () => null } = {}) {
     const g = googleState();
     const st = googleStatus();
     const need = g.connected && g.show && (st.state === 'signin' || st.state === 'error');
-    const next = need ? `${st.state}:${st.problem}:${g.updatedAt}:${Math.floor(Date.now() / 60000)}` : '';
+    const waiting = googleWaiting();
+    const next = need ? `${st.state}:${st.problem}:${waiting.join(',')}:${g.updatedAt}:${Math.floor(Date.now() / 60000)}` : '';
     if (next === sig) return;
     sig = next;
     el.hidden = !need;
     if (!need) return el.replaceChildren();
-    const text = st.state === 'signin' && st.problem !== 'popup_failed_to_open' ? `Google Calendar · ${updatedText(g.updatedAt)}. Refresh to get the latest.` : `Google Calendar · ${problemText(st.problem)}`;
+    // Several accounts, and only some ran out: the others did update, so say which one didn't
+    const some = waiting.length > 0 && waiting.length < g.accounts.length;
+    const behind = some ? `${waiting.length === 1 ? waiting[0] : `${waiting.length} accounts`} didn’t update. Refresh to get the latest.` : `${updatedText(g.updatedAt)}. Refresh to get the latest.`;
+    const text = st.state === 'signin' && st.problem !== 'popup_failed_to_open' ? `Google Calendar · ${behind}` : `Google Calendar · ${problemText(st.problem)}`;
     const btn = h('button', { type: 'button', class: 'btn btn--sm', onClick: () => refreshGoogle({ tap: true, range: range() }) }, icon('sync', { size: 14 }), 'Refresh');
     el.replaceChildren(icon('cloud', { size: 14 }), h('span', { class: 'gcal-bar-text' }, text), btn);
     return undefined;

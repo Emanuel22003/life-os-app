@@ -942,6 +942,18 @@
   color: var(--text-3);
 }
 
+/* ---- Empty lines left on purpose (notes.markdown.js): room above an item, or between blocks ---- */
+
+.nt-prose li.nt-gapped {
+  margin-top: calc(var(--gap, 1) * 1.7em);
+  margin-top: calc(var(--gap, 1) * 1lh);
+}
+
+.nt-prose .nt-gap {
+  height: calc(var(--gap, 1) * 1.7em);
+  height: calc(var(--gap, 1) * 1lh);
+}
+
 /* ---- Task items ---- */
 
 /* Checkboxes replace the marker and line up with the text column */
@@ -956,6 +968,12 @@
 
 .nt-prose ul > li.nt-task::before {
   content: none;
+}
+
+/* A sub-list of a checklist item starts under its words, not under its box (the item's own
+   negative margin above would put it there) */
+.nt-prose li.nt-task > :is(ul, ol) {
+  margin-left: calc(18px + var(--space-3));
 }
 
 .nt-task-label {

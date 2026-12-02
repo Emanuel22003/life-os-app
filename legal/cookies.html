@@ -21,7 +21,7 @@
 
     <main id="main">
       <h1>Cookies and storage</h1>
-      <p class="meta">Last updated: <time data-legal="updated" datetime="2026-11-02">2 November 2026</time></p>
+      <p class="meta">Last updated: <time data-legal="updated" datetime="2026-11-02">1 December 2026</time></p>
       <p class="draft" data-legal-draft role="note">Draft: the parts marked [FILL IN] are not filled in yet, so this page is not final.</p>
 
       <section class="summary" aria-labelledby="summary">
@@ -96,9 +96,15 @@
           </tr>
           <tr>
             <td data-label="Name"><code>lifeos:v1:google</code></td>
-            <td data-label="What it holds">Only once you connect Google Calendar: your Google account's address, your calendars' names and which of them show, and a copy of their events (never the access Google gives, which stays in the app's memory)</td>
+            <td data-label="What it holds">Only once you connect Google Calendar: the address of each Google account you connect, your calendars' names and which of them show, and a copy of their events (never the access Google gives, which stays in the app's memory)</td>
             <td data-label="Why it is needed">Shows your Google Calendar's events, which you asked for, and keeps them there between updates and while offline. Never synced and not in backups.</td>
             <td data-label="How long">Until you click <em>Disconnect</em>; each update replaces the copy</td>
+          </tr>
+          <tr>
+            <td data-label="Name"><code>lifeos:google:token</code></td>
+            <td data-label="What it holds">Only in the iPhone app, once you connect Google Calendar: the renewal key Google gives the app, one per connected account</td>
+            <td data-label="Why it is needed">Renews the read-only access to your calendars without asking you to sign in again every hour. Never synced and not in backups.</td>
+            <td data-label="How long">Until you click <em>Disconnect</em>, remove LIFE/OS in your Google Account, or Google ends it</td>
           </tr>
           <tr>
             <td data-label="Name"><code>lifeos:backup:before-sync:…</code>, <code>lifeos:backup:before-restore:…</code></td>
