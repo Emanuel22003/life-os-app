@@ -172,7 +172,8 @@ const md = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().replace(/([\
 export function bannerMarkdown({ list = CHANGES, recent = 5 } = {}) {
   const [top, ...rest] = list;
   if (!top) return '';
-  const lines = ['> [!NOTE]', `> **Latest update: ${md(top.version)} · ${longDate(top.date)}**`, `> ${md(top.title)}`, '>', ...top.notes.map((n) => `> - ${md(n)}`)];
+  // (the backslash ending the heading line is Markdown's line break: the title gets its own line)
+  const lines = ['> [!NOTE]', `> **Latest update: ${md(top.version)} · ${longDate(top.date)}**\\`, `> ${md(top.title)}`, '>', ...top.notes.map((n) => `> - ${md(n)}`)];
   const earlier = rest.slice(0, recent);
   if (earlier.length) {
     lines.push('', '**Recent updates**', '');

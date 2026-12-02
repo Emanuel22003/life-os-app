@@ -6,7 +6,7 @@ finance and more. Free, no account, no ads. What you enter stays on your device.
 **Open it: <https://emanuel22003.github.io/life-os-app/>** (on a phone, add it to the Home Screen; on a computer, install it from the address bar).
 
 > [!NOTE]
-> **Latest update: v0.50 · 2 December 2026**
+> **Latest update: v0.50 · 2 December 2026**\
 > What’s new
 >
 > - After an update, the message now has a What’s new button that shows what changed.
