@@ -290,18 +290,20 @@ function mount(root) {
     const on = s.results.on;
     const tab = on ? s.view.tab : 'subs';
     paintChrome(on, tab);
+    // To pay back shows in both views (the panel is moved, not rebuilt: the keyboard goes back
+    // to where it was in it)
+    const payFocus = pay.el.contains(document.activeElement) ? pay.focusKey() : null;
+    pay.update(s, today);
     if (tab === 'results') {
-      results ??= resultsView({ el: resultsEl, setStat: (v) => header.setStat(v) });
+      results ??= resultsView({ el: resultsEl, setStat: (v) => header.setStat(v), payEl: pay.el });
       results.render(s, today);
+      if (payFocus) pay.restoreFocus(payFocus);
       return;
     }
     const subs = s.subscriptions;
     const focusId = document.activeElement?.closest?.('.fn-row[data-id]')?.dataset.id;
     const sortFocused = !!document.activeElement?.closest?.('.fn-root .fn-sort-btn');
     renderStat(s, today);
-    // (the panel is moved, not rebuilt: the keyboard goes back to where it was in it)
-    const payFocus = pay.el.contains(document.activeElement) ? pay.focusKey() : null;
-    pay.update(s, today);
     if (!subs.length) {
       bodyEl.replaceChildren(emptyView(), pay.el);
     } else {
@@ -1037,7 +1039,7 @@ function openEditor(id = null, preset = {}) {
 
 const DAYS_STEP = 45;
 
-function resultsView({ el, setStat }) {
+function resultsView({ el, setStat, payEl }) {
   const intro = tip({ id: 'finance.results', text: 'Write down what you made or lost each day, for your business or your trading: the graph shows how it adds up. LIFE/OS only knows what you type in; it doesn’t connect to a bank or a broker.', className: 'fn-r-tip' });
   const qa = quickAdd();
   const restEl = h('div', { class: 'fn-r-body' });
@@ -1077,9 +1079,10 @@ function resultsView({ el, setStat }) {
     chart = null;
     const live = s.accounts.filter((a) => !a.archived);
     qa.el.hidden = !live.length;
+    restEl.classList.toggle('is-empty', !s.accounts.length);
     if (!s.accounts.length) {
       setStat(null);
-      restEl.replaceChildren(noAccounts());
+      restEl.replaceChildren(noAccounts(), payEl);
       return;
     }
     const scope = F.resolveScope(s.accounts, s.view.scope);
@@ -1092,11 +1095,11 @@ function resultsView({ el, setStat }) {
     const overview = F.resultOverview(days, today);
     setStat(statLine(scope, overview, days));
     if (!days.length) {
-      restEl.replaceChildren(h('div', { class: 'fn-r-main' }, chartPanel(s, scope, days, today, noDays(scope, live.length))), h('div', { class: 'fn-r-side' }, accountsPanel(s, today)));
+      restEl.replaceChildren(h('div', { class: 'fn-r-main' }, chartPanel(s, scope, days, today, noDays(scope, live.length))), h('div', { class: 'fn-r-side' }, payEl, accountsPanel(s, today)));
     } else {
       restEl.replaceChildren(
         h('div', { class: 'fn-r-main' }, chartPanel(s, scope, days, today), daysPanel(s, scope, today)),
-        h('div', { class: 'fn-r-side' }, overviewPanel(overview, scope, days), statsPanel(s, scope, days, today), accountsPanel(s, today)),
+        h('div', { class: 'fn-r-side' }, overviewPanel(overview, scope, days), statsPanel(s, scope, days, today), payEl, accountsPanel(s, today)),
       );
     }
     restoreFocus(focus);

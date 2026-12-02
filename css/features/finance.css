@@ -475,8 +475,9 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
   margin: var(--space-2) var(--space-4) var(--space-3);
 }
 
-/* No subscriptions yet: the checklist under the empty page, at a readable width */
-.fn-body.is-empty > .fn-pay {
+/* No subscriptions (or, in Results, no accounts) yet: the checklist under the empty page, at a readable width */
+.fn-body.is-empty > .fn-pay,
+.fn-r-body.is-empty > .fn-pay {
   grid-column: 1 / -1;
   justify-self: center;
   width: min(100%, 560px);
@@ -1360,12 +1361,16 @@ html[data-skin] .main .view.fn-root > .page-header .page-stat:has(> .fn-sum) {
     order: 3;
   }
 
-  .fn-r-body > * > .fn-accts {
+  .fn-r-body > * > .fn-pay {
     order: 4;
   }
 
-  .fn-r-body > * > .fn-days {
+  .fn-r-body > * > .fn-accts {
     order: 5;
+  }
+
+  .fn-r-body > * > .fn-days {
+    order: 6;
   }
 
   .fn-kpis {
