@@ -49,7 +49,7 @@ import { startReminders } from './reminders.js';
 import { startGoogle } from './google.js';
 import { openWhatsNew } from './whatsnew.js';
 
-const VERSION = 'v0.51';
+const VERSION = 'v0.52';
 
 // Read before any feature module can seed data: tells a first-ever run from an upgrade
 const hadSavedData = hasSavedData();

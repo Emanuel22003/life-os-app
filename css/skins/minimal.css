@@ -6027,6 +6027,23 @@
 
 /* ---- Phones: an exercise and its sets on one line when they fit; two numbers a row ---- */
 @media (max-width: 640px) {
+  /* Routines stay a list, one under the other: the row you swipe sideways (the cards of the other
+     looks) squeezed this look's first routine to no width, so its name sat on top of the second */
+  [data-skin="minimal"] .tr-routine-grid {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow: visible;
+    scroll-snap-type: none;
+    margin-inline: 0;
+    margin-bottom: 0;
+    padding-inline: 0;
+    padding-bottom: 0;
+  }
+
+  [data-skin="minimal"] .tr-routine-list {
+    display: block;
+  }
+
   [data-skin="minimal"] .tr-card-entries li {
     display: flex;
     flex-wrap: wrap;

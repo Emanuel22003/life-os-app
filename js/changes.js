@@ -25,6 +25,24 @@
 
 export const CHANGES = Object.freeze([
   {
+    version: 'v0.52',
+    date: '2026-12-02',
+    title: 'Routines no longer sit on top of each other',
+    notes: [
+      'On a phone, in the Minimal look, the names of the first two routines were written on top of each other. That is fixed.',
+      'In that look your routines are now a tidy list, one under the other, each with its own Start button.',
+    ],
+    example: 'You have a Monday, a Tuesday and a Wednesday routine. Before, Monday and Tuesday were mashed into one unreadable line. Now you see three clear lines.',
+    art: {
+      alt: 'Three routines in a list, one under the other, each with a Start button.',
+      lines: [
+        [{ text: 'Monday Chest' }, { gap: true }, { btn: 'Start' }],
+        [{ text: 'Tuesday Legs' }, { gap: true }, { btn: 'Start' }],
+        [{ text: 'Wednesday Back' }, { gap: true }, { btn: 'Start' }],
+      ],
+    },
+  },
+  {
     version: 'v0.51',
     date: '2026-12-02',
     title: 'Update notes that open by themselves',
