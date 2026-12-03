@@ -652,8 +652,15 @@ function mount(root) {
     return r;
   });
 
-  /* Start-up (this computer) */
-  const pageIds = shell.pages.map((p) => p.id);
+  /* The pages you keep (What's inside: a tick a page), then the one LIFE/OS opens on */
+  const pagesRow = row({
+    key: 'pages',
+    title: 'Pages',
+    hint: '',
+    keywords: 'pages features keep hide show remove menu modules what’s inside choose tick untick tools',
+    control: () => button('Choose pages…', () => openShowcase(), { iconName: 'sparkles' }),
+  });
+  let shownPageIds = '';
   let startSelect;
   const startRow = row({
     title: 'Open on',
@@ -679,7 +686,19 @@ function mount(root) {
     motion.set(s.motion === 'reduced');
     const colors = normalizeColorPrefs(s.colors);
     colorSwitches.forEach((sw, key) => sw.set(colors[key], { disabled: key !== 'on' && !colors.on }));
+    // The pages kept may have changed (What's inside): the list to open on follows
+    const pageIds = shell.pages.map((p) => p.id);
+    if (pageIds.join() !== shownPageIds) {
+      shownPageIds = pageIds.join();
+      startSelect.replaceChildren(...shell.pages.map((p) => h('option', { value: p.id }, p.title)));
+    }
     if (pageIds.length && document.activeElement !== startSelect) startSelect.value = startPage(s.startPage, pageIds);
+    const off = shell.allPages.filter((p) => !pageIds.includes(p.id)).map((p) => p.title);
+    pagesRow.hint(
+      off.length
+        ? `Tick the pages you use. Hidden now: ${off.join(', ')}. Nothing in them is deleted; tick one again to bring it back.`
+        : 'Tick the pages you use. An unticked page leaves the menu, the tab bar and Home; nothing in it is deleted, and a tick brings it back.',
+    );
   }
 
   /* Google Calendar (this device): connect, which calendars show, refresh, disconnect */
@@ -923,7 +942,7 @@ function mount(root) {
     colors: [colorsRow, ...colorKindRows],
     sound: [soundRow, notifyRow, miniRow],
     reminders: [remOnRow, permRow, remSoundRow, allDayRow, remEventsRow, remTimedRow, remDateRow, remTestRow],
-    startup: [startRow],
+    startup: [pagesRow, startRow],
     google: [googleRow, { el: googleList }],
     sync: [syncRow, backupRow, restoreRow, storageRow, deleteRow],
     about: [versionRow, tourRow, elsewhereRow],

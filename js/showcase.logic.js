@@ -285,6 +285,13 @@ export function keyframes(move, loop) {
   return keys;
 }
 
+/** What the line under the cards says: how many pages are on, and that unticked ones are only hidden. */
+export function keepSummary(kept, total) {
+  const off = total - kept;
+  if (off <= 0) return `All ${total} pages are on.`;
+  return `${kept} of ${total} pages are on. The ${off === 1 ? 'one you unticked is' : `${off} you unticked are`} hidden, not deleted.`;
+}
+
 /** "twelve" for 12 (the lead says how many tools there are); the digits for a number without a word. */
 export function countWord(n) {
   return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? String(n);

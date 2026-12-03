@@ -13,7 +13,7 @@
 
 import { h, icon, openModal, checkButton, iconBadge, registerIcon, reducedMotion, uid, todayKey, normalizeDateFormat, normalizeUnits } from './ui.js';
 import { settings } from './store.js';
-import { normalizeTabs, toggleTab, PAGE_INTROS } from './shell.js';
+import { normalizeTabs, toggleTab, PAGE_INTROS, hiddenPageIds } from './shell.js';
 import { welcomeChoices } from './tour.logic.js';
 import { SKINS, resolveTheme } from './skins.js';
 import { buildDemo, loadSkinFonts } from './appearance.js';
@@ -59,7 +59,7 @@ export function openWelcome({ onChoose } = {}) {
 
   /* ---- Step 2: the three ways in ---- */
 
-  const options = welcomeChoices({ lookPicked: settings.get().lookPicked }).map((c) => {
+  const options = welcomeChoices({ lookPicked: settings.get().lookPicked, hidden: hiddenPageIds() }).map((c) => {
     const descId = `wl-${uid()}`;
     return h(
       'button',
@@ -78,9 +78,10 @@ export function openWelcome({ onChoose } = {}) {
       icon('chevron-right', { size: 16, className: 'wl-option-go' }),
     );
   });
-  // The quick one's step count follows the look: picked here, its "Pick a look" step goes
+  // The quick one's step count follows the look (picked here, its "Pick a look" step goes) and
+  // the pages kept in What's inside (a page unticked there has no step)
   const syncCounts = () => {
-    const quick = welcomeChoices({ lookPicked: settings.get().lookPicked }).find((c) => c.id === 'quick');
+    const quick = welcomeChoices({ lookPicked: settings.get().lookPicked, hidden: hiddenPageIds() }).find((c) => c.id === 'quick');
     const desc = options.find((o) => o.dataset.choice === 'quick')?.querySelector('.wl-option-desc');
     if (desc && quick) desc.textContent = quick.text;
   };
@@ -177,6 +178,7 @@ export function openWelcome({ onChoose } = {}) {
       onClick: () => {
         if (step === 'features') {
           settings.update(featuresPatch());
+          syncCounts();
           show(stepAfter('features'));
           return;
         }

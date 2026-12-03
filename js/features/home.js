@@ -282,6 +282,9 @@ function openQuickNote() {
    Page
    ========================================================================== */
 
+// The pages kept (What's inside): a page unticked there takes its widgets and its Start step along
+const keptIds = () => shell.pages.map((p) => p.id);
+
 function mount(root) {
   root.classList.add('hm-page');
   const simple = plainSkin();
@@ -302,6 +305,9 @@ function mount(root) {
     h('span', null, 'Quick note'),
     h('span', { class: 'kbd hm-kbd lo-hint', 'aria-hidden': 'true' }, 'Q'),
   );
+  // Notes unticked in What's inside: no quick note (Home draws again when the pages change)
+  const notesKept = keptIds().includes('notes');
+  quickBtn.hidden = !notesKept;
   // Customize: arrange the widgets (Done leaves it)
   const customizeBtn = h('button', { type: 'button', class: 'btn hm-customize', 'aria-pressed': 'false', onClick: () => setEditing(!editing) });
   // The date (and on a phone what's next) is the title row's live status (ui.pageHeader stat)
@@ -394,7 +400,7 @@ function mount(root) {
     const c = appCounts();
     if (!begun && !HM.isEmptyApp(c)) return null;
     // (a look picked in the first run's welcome counts too: settings.lookPicked, this device)
-    const steps = HM.startSteps({ tasks: c.tasks, habits: c.habits, look: prefs.get().start?.look || settings.get().lookPicked === true });
+    const steps = HM.startSteps({ tasks: c.tasks, habits: c.habits, look: prefs.get().start?.look || settings.get().lookPicked === true, pages: keptIds() });
     if (steps.every((st) => st.done)) {
       if (begun) dismissTip(START_TIP);
       return null;
@@ -554,7 +560,8 @@ function mount(root) {
    * Tiles are taken out, not hidden, so the strip's first / last tile styles stay right.
    */
   function syncGlance() {
-    const away = new Set(HM.glanceHidden(layoutNow().filter((w) => !waitingWidgets().has(w.id))));
+    // (and the tiles of pages unticked in What's inside)
+    const away = new Set([...HM.glanceHidden(layoutNow().filter((w) => !waitingWidgets().has(w.id))), ...HM.offTiles(keptIds())]);
     const cells = HM.GLANCE.filter((t) => !away.has(t.id)).map((t) => glanceCells.get(t.id).cell);
     if (cells.length !== glance.children.length || cells.some((c, i) => glance.children[i] !== c)) glance.replaceChildren(...cells);
     if (startCard.hidden) {
@@ -1782,7 +1789,8 @@ function mount(root) {
 
   const layoutNow = () => HM.normalizeLayout(prefs.get().layout);
   // What the board shows: the layout, less the widgets waiting for data on a new Home (never while arranging)
-  const shownLayout = () => HM.shownWidgets(layoutNow(), editing ? [] : [...waitingWidgets()]);
+  // ... and less the widgets of pages unticked in What's inside (those also while arranging)
+  const shownLayout = () => HM.shownWidgets(layoutNow(), [...(editing ? [] : waitingWidgets()), ...HM.offWidgets(keptIds())]);
   const saveLayout = (layout) => {
     // Arranging once is what the Customize tip explains: it has done its job (C2: one tip at a time)
     if (editing && !tipHidden(TIP_ID)) dismissTip(TIP_ID);
@@ -1860,7 +1868,7 @@ function mount(root) {
     // Its name stays when a phone shows the icon only
     customizeBtn.setAttribute('aria-label', on ? 'Done' : 'Customize');
     customizeBtn.title = on ? 'Finish arranging Home' : 'Choose and arrange the widgets on Home';
-    quickBtn.hidden = on;
+    quickBtn.hidden = on || !notesKept;
     editHint.hidden = !on || tipHidden(TIP_ID);
     renderBoard();
     if (on) board.querySelector('.hm-wgrip')?.focus({ preventScroll: true });
@@ -1913,7 +1921,8 @@ function mount(root) {
   }
 
   function addShelf() {
-    const hidden = HM.hiddenWidgets(layoutNow());
+    const off = HM.offWidgets(keptIds());
+    const hidden = HM.hiddenWidgets(layoutNow()).filter((w) => !off.includes(w.id));
     return h(
       'section',
       { class: 'panel hm-shelf', 'aria-labelledby': 'hm-shelf-title' },
@@ -2309,6 +2318,8 @@ function mount(root) {
       return;
     }
     if (key === 'q' || key === 'Q') {
+      // (no quick note without Notes: the page was unticked in What's inside)
+      if (quickBtn.hidden) return;
       e.preventDefault();
       openQuickNote();
     } else if (key === 'n' || key === 'N' || key === '/') {

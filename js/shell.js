@@ -6,8 +6,13 @@
 
 export const shell = {
   version: '',
-  /** The pages a person can start on (and pick for the tab bar): [{ id, title, icon }] in nav order. */
+  /**
+   * The pages a person keeps (can start on, and pick for the tab bar): [{ id, title, icon }] in nav
+   * order. Every page but the ones unticked in What's inside (settings.hiddenPages).
+   */
   pages: [],
+  /** Every page there is, kept or not, in nav order (What's inside lists them all). */
+  allPages: [],
   /** Opens the Appearance dialog (template, light / dark). */
   openAppearance() {},
   /** The newest deployed version ('v0.11'), or null when it can't be checked (offline). */
@@ -20,6 +25,47 @@ export const shell = {
 
 export function provideShell(services) {
   Object.assign(shell, services);
+}
+
+/** The ids of the pages unticked in What's inside, from the shell's two lists. */
+export function hiddenPageIds() {
+  const kept = new Set(shell.pages.map((p) => p.id));
+  return shell.allPages.map((p) => p.id).filter((id) => !kept.has(id));
+}
+
+/* ---- The pages you keep (What's inside, js/showcase.js) ----
+   settings.hiddenPages (this device only, never synced) lists the pages unticked there. A page
+   that is not kept leaves the menu, the tab bar, More, Search's pages and actions, Home's cards
+   and the tours; nothing in it is deleted, and ticking it again brings it all back. Home is
+   always kept: it is where LIFE/OS opens. */
+
+export const ALWAYS_KEPT = 'home';
+
+/**
+ * The pages not kept: `value` (settings.hiddenPages) held to pages that exist (`pageIds`), each
+ * once, in the nav's order, never Home. Anything else (never set, an old or broken value) is none.
+ */
+export function normalizeHidden(value, pageIds = []) {
+  const off = new Set(Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []);
+  return (Array.isArray(pageIds) ? pageIds : []).filter((id) => id !== ALWAYS_KEPT && off.has(id));
+}
+
+/** The pages kept, in the nav's order. */
+export function keptPages(pageIds = [], hidden = []) {
+  const off = new Set(normalizeHidden(hidden, pageIds));
+  return (Array.isArray(pageIds) ? pageIds : []).filter((id) => !off.has(id));
+}
+
+/**
+ * Tick or untick page `id` in What's inside. Home can't be unticked.
+ * -> { hidden, changed, reason: null | 'home' | 'unknown' }
+ */
+export function toggleKept(hidden, id, pageIds = []) {
+  const current = normalizeHidden(hidden, pageIds);
+  if (!(Array.isArray(pageIds) ? pageIds : []).includes(id)) return { hidden: current, changed: false, reason: 'unknown' };
+  if (id === ALWAYS_KEPT) return { hidden: current, changed: false, reason: 'home' };
+  const next = current.includes(id) ? current.filter((x) => x !== id) : normalizeHidden([...current, id], pageIds);
+  return { hidden: next, changed: true, reason: null };
 }
 
 /* ---- The phone tab bar: the pages of your choice, then More ----

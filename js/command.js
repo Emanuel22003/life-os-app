@@ -275,9 +275,12 @@ function newActions(text = '') {
     { id: 'workout', page: 'training', title: live ? 'Open the workout' : 'Start a workout', keywords: 'training gym log exercise new', icon: 'dumbbell', noText: true, add: () => (live ? null : mods.training?.trainingApi?.startSession) },
   ];
   const here = CREATE_HERE[shownPage()];
+  // Only for the pages kept (What's inside): a page unticked there has no "New …" here
+  const kept = shell.pages?.length ? new Set(shell.pages.map((p) => p.id)) : null;
   const ids = text ? [...new Set([here ?? 'task', ...CREATE])] : list.map((a) => a.id);
   return ids
     .map((id) => list.find((a) => a.id === id))
+    .filter((a) => a && (!kept || kept.has(a.page)))
     .map((a) => ({
       id: `${text ? 'create' : 'act'}:${a.id}`,
       group: text ? 'create' : 'actions',
@@ -658,7 +661,9 @@ function buildEntries() {
       console.error(`[life-os] search: ${name} skipped`, err);
     }
   };
-  take('actions', () => [...newActions().slice(0, 4), timerAction(), ...newActions().slice(4)]);
+  // (the timer's action only while Pomodoro is kept: What's inside)
+  const timer = () => (!shell.pages?.length || shell.pages.some((p) => p.id === 'pomodoro') ? [timerAction()] : []);
+  take('actions', () => [...newActions().slice(0, 4), ...timer(), ...newActions().slice(4)]);
   take('pages', pageEntries);
   take('tasks', () => taskEntries(today));
   take('notes', noteEntries);

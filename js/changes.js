@@ -25,6 +25,25 @@
 
 export const CHANGES = Object.freeze([
   {
+    version: 'v0.54',
+    date: '2026-12-03',
+    title: 'Keep only the pages you use',
+    notes: [
+      'Every card in What’s inside now has a tick. Tick the pages you want to keep and untick the rest.',
+      'An unticked page leaves the menu, the bar at the bottom of your phone and Home. Nothing in it is deleted.',
+      'Change your mind any time in Settings → Start-up → Pages. Home always stays.',
+    ],
+    example: 'You don’t train, so you untick Training and your menu gets shorter. Later you join a gym, tick it again, and everything is still there.',
+    art: {
+      alt: 'Three pages in a list: Tasks and Finance are ticked, Training is not.',
+      lines: [
+        [{ box: true }, { text: 'Tasks' }],
+        [{ box: true }, { text: 'Finance' }],
+        [{ box: false }, { text: 'Training', dim: true }],
+      ],
+    },
+  },
+  {
     version: 'v0.53',
     date: '2026-12-03',
     title: 'See what’s inside, with moving pictures',

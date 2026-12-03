@@ -180,9 +180,27 @@ export const START_STEPS = Object.freeze(
 );
 
 /** The steps with whether each is done: { tasks, habits } counts and `look` (Appearance was opened). */
-export function startSteps({ tasks = 0, habits = 0, look = false } = {}) {
+export function startSteps({ tasks = 0, habits = 0, look = false, pages = null } = {}) {
   const done = { task: Number(tasks) > 0, habit: Number(habits) > 0, look: !!look };
-  return START_STEPS.map((s) => ({ ...s, done: done[s.id] }));
+  return START_STEPS.filter((s) => pageKept(s.tone, pages)).map((s) => ({ ...s, done: done[s.id] }));
+}
+
+/**
+ * Whether the page a step or a widget belongs to (its tone) is kept. `pages`: the ids of the pages
+ * kept (What's inside), or null when that isn't known (everything counts as kept). Home always is.
+ */
+function pageKept(tone, pages) {
+  return tone === 'home' || !Array.isArray(pages) || !pages.length || pages.includes(tone);
+}
+
+/** The widgets of pages that are not kept (they leave the board and the Add shelf): widget ids. */
+export function offWidgets(pages = null) {
+  return WIDGETS.filter((w) => !pageKept(w.tone, pages)).map((w) => w.id);
+}
+
+/** The Today strip's tiles of pages that are not kept: tile ids. */
+export function offTiles(pages = null) {
+  return GLANCE.filter((t) => !pageKept(t.tone, pages)).map((t) => t.id);
 }
 
 /**

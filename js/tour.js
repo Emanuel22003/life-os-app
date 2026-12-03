@@ -17,7 +17,7 @@
 
 import { h, icon, isTyping, menuOpen, reducedMotion, toast, uid } from './ui.js';
 import { settings, readSaved } from './store.js';
-import { shell } from './shell.js';
+import { shell, hiddenPageIds } from './shell.js';
 import { TOUR_KINDS, tourSteps, chapterOf, progressText, normalizeTours, recordTour, resumeIndex, continueInfo, placeBubble, spotRect, visiblePart, isGuide, guideFor, markGuide, countFor, goalText } from './tour.logic.js';
 import { tabPicker } from './welcome.js';
 
@@ -39,7 +39,8 @@ const RECHECK_MS = 500;
 let run = null;
 
 // (a look picked in the welcome leaves out the quick tour's "Pick a look", settings.lookPicked)
-const stepsFor = (kind) => tourSteps(kind, { phone: phoneQuery.matches, mac: IS_MAC, lookPicked: settings.get().lookPicked === true });
+// (and the pages unticked in What's inside leave out their steps)
+const stepsFor = (kind) => tourSteps(kind, { phone: phoneQuery.matches, mac: IS_MAC, lookPicked: settings.get().lookPicked === true, hidden: hiddenPageIds() });
 // A dialog is open (More, Search, an editor): the tour steps aside until it closes
 const dialogUp = () => !!document.querySelector('.modal-root:not(.is-leaving)');
 // The page on screen (the router's .view), so a step waits for its own page

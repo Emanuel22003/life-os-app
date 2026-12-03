@@ -39,7 +39,7 @@ import { installContextMenu } from './contextmenu.js';
 import { LOCAL_ORIGIN, isRealCopy } from './origin.js';
 import { startSync, syncStatus, onSyncStatus } from './sync.js';
 import { openSyncPanel, syncLabel } from './sync.panel.js';
-import { provideShell, normalizeTabs, toggleTab, moveTab, tabBarFit, TAB_FIT_W, TAB_MIN_W, welcomeOnStart } from './shell.js';
+import { shell as shellApi, provideShell, normalizeTabs, toggleTab, moveTab, tabBarFit, TAB_FIT_W, TAB_MIN_W, welcomeOnStart, normalizeHidden } from './shell.js';
 import { openWelcome } from './welcome.js';
 import { phoneKind, iosBrowser, getAppFirst } from './welcome.logic.js';
 import { startTour, tutorialState, maybeGuide } from './tour.js';
@@ -49,7 +49,7 @@ import { startReminders } from './reminders.js';
 import { startGoogle } from './google.js';
 import { openWhatsNew } from './whatsnew.js';
 
-const VERSION = 'v0.53';
+const VERSION = 'v0.54';
 
 // Read before any feature module can seed data: tells a first-ever run from an upgrade
 const hadSavedData = hasSavedData();
@@ -116,6 +116,13 @@ const FEATURES = MANIFEST.map((m, i) => {
 });
 // The modules: nav, phone tabs, number keys (the first nine) and start pages
 const NAV = FEATURES.filter((f) => !f.hidden);
+// The pages kept (What's inside): every page but the ones unticked there (settings.hiddenPages).
+// The menu, the tab bar, More, the number keys and the start page go by these.
+const hiddenNow = () => normalizeHidden(settings.get().hiddenPages, NAV.map((f) => f.id));
+const shownNav = () => {
+  const off = hiddenNow();
+  return off.length ? NAV.filter((f) => !off.includes(f.id)) : NAV;
+};
 const KEYED = 9;
 
 /* ---- Appearance: template (settings.skin) + light/dark (settings.theme) ----
@@ -305,6 +312,9 @@ const sidebarSearch = h(
   h('span', { class: 'kbd sidebar-search-kbd', 'aria-hidden': 'true' }, SEARCH_KEY),
 );
 
+// The sidebar's page links, with the number each shows (applyPages hides and renumbers them)
+const sideLinks = [];
+
 const sidebar = h(
   'aside',
   { class: 'sidebar' },
@@ -315,16 +325,18 @@ const sidebar = h(
     { class: 'nav', 'aria-label': 'Modules' },
     navHeading,
     NAV.map((f, i) => {
+      const index = h('span', { class: 'nav-index lo-deco' }, String(i + 1).padStart(2, '0'));
       const a = h(
         'a',
         { class: 'nav-item', href: `#/${f.id}`, dataset: { id: f.id }, 'aria-keyshortcuts': i < KEYED ? String(i + 1) : null },
-        h('span', { class: 'nav-index lo-deco' }, String(i + 1).padStart(2, '0')),
+        index,
         icon(f.icon),
         h('span', { class: 'nav-label' }, f.title),
         badge(f.id),
         dot(f.id),
       );
       navLinks.push(a);
+      sideLinks.push({ id: f.id, a, index });
       return markLink(f.id, a, f.title);
     }),
   ),
@@ -442,7 +454,7 @@ const moreBtn = h(
 const tabScroll = h('div', { class: 'tabbar-scroll' });
 const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Pages', onKeydown: onTabKey }, tabScroll, moreBtn);
 
-const pinnedTabs = () => normalizeTabs(settings.get().tabs, NAV.map((f) => f.id));
+const pinnedTabs = () => normalizeTabs(settings.get().tabs, shownNav().map((f) => f.id));
 
 function renderTabs() {
   const next = pinnedTabs().map((id) => tabEls.get(id));
@@ -552,7 +564,7 @@ function syncMore() {
   const inMore = (id) => !ids.includes(id);
   const here = activeId && activeId !== 'settings' && inMore(activeId) ? FEATURES.find((f) => f.id === activeId) : null;
   moreBtn.classList.toggle('is-current', !!(here || activeId === 'settings'));
-  const waiting = NAV.filter((f) => inMore(f.id) && marks.get(f.id).value);
+  const waiting = shownNav().filter((f) => inMore(f.id) && marks.get(f.id).value);
   moreDot.hidden = !waiting.length;
   const parts = [here || activeId === 'settings' ? `you are on ${here?.title ?? 'Settings'}` : null, waiting.length ? waiting.map((f) => `${f.title} (${marks.get(f.id).spoken})`).join(', ') : null].filter(Boolean);
   const label = parts.length ? `More pages: ${parts.join('; ')}` : 'More pages, Settings and Search';
@@ -583,7 +595,7 @@ function moreRow({ iconName, label, hint = null, onClick = null, href = null, id
 
 function morePages() {
   const ids = pinnedTabs();
-  const pages = NAV.filter((f) => !ids.includes(f.id));
+  const pages = shownNav().filter((f) => !ids.includes(f.id));
   const tile = (f) => {
     const value = marks.get(f.id).value;
     const name = value ? `${f.title} (${marks.get(f.id).spoken})` : f.title;
@@ -706,7 +718,7 @@ function moreHelp(close) {
 function moreEditTabs(sheet) {
   const { body } = sheet;
   sheet.title.textContent = 'Tab bar';
-  const ids = NAV.map((f) => f.id);
+  const ids = shownNav().map((f) => f.id);
   const byId = (id) => NAV.find((f) => f.id === id);
   const note = h('p', { class: 'more-tabs-note', role: 'status' });
   const inId = `more-tabs-${uid()}`;
@@ -749,7 +761,7 @@ function moreEditTabs(sheet) {
     const tabs = pinnedTabs();
     headIn.textContent = `In the tab bar (${tabs.length})`;
     inBar.replaceChildren(...tabs.map((id) => row(byId(id), tabs)));
-    inMore.replaceChildren(...NAV.filter((f) => !tabs.includes(f.id)).map((f) => row(f, tabs)));
+    inMore.replaceChildren(...shownNav().filter((f) => !tabs.includes(f.id)).map((f) => row(f, tabs)));
     headOut.hidden = inMore.hidden = !inMore.children.length;
     if (!focus) return;
     const r = body.querySelector(`.more-tab[data-id="${focus.id}"]`);
@@ -814,6 +826,39 @@ const shell = h('div', { class: 'shell' }, skipLink, sidebar, topbar, main, tabb
 document.getElementById('app').replaceChildren(shell);
 renderTabs();
 settings.subscribe(() => renderTabs());
+
+/* ---- The pages kept (What's inside): the menu shows only those, numbered as they show ----
+   A page unticked there leaves the sidebar (the tab bar, More, the number keys and the start page
+   follow shownNav()); Home draws again without its cards, once no dialog is in the way. */
+let shownPages = null;
+let pagesTimer = 0;
+function applyPages() {
+  const off = hiddenNow();
+  const sig = off.join();
+  let n = 0;
+  for (const { id, a, index } of sideLinks) {
+    const kept = !off.includes(id);
+    a.hidden = !kept;
+    if (!kept) {
+      a.removeAttribute('aria-keyshortcuts');
+      continue;
+    }
+    n++;
+    index.textContent = String(n).padStart(2, '0');
+    if (n <= KEYED) a.setAttribute('aria-keyshortcuts', String(n));
+    else a.removeAttribute('aria-keyshortcuts');
+  }
+  if (shownPages !== null && shownPages !== sig) refreshForPages();
+  shownPages = sig;
+}
+function refreshForPages() {
+  clearTimeout(pagesTimer);
+  if (activeId !== 'home') return;
+  if (modalOpen()) pagesTimer = setTimeout(refreshForPages, 300);
+  else remountView();
+}
+applyPages();
+settings.subscribe(applyPages);
 // Right-click menu (the module's actions, Copy · Paste · Delete …) over every module's items and blank areas
 installContextMenu(main);
 ensureToastRegion();
@@ -872,7 +917,7 @@ function routeId() {
   const m = location.hash.match(/^#\/([\w-]+)/);
   if (m && FEATURES.some((f) => f.id === m[1])) return m[1];
   // The app opens without a page (manifest start_url is ./): Settings → Open on
-  return startPage(settings.get().startPage, NAV.map((f) => f.id));
+  return startPage(settings.get().startPage, shownNav().map((f) => f.id));
 }
 
 function render(force = false) {
@@ -1000,9 +1045,10 @@ setInterval(tick, 1000);
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e) || modalOpen()) return;
   const n = Number(e.key);
-  if (Number.isInteger(n) && n >= 1 && n <= Math.min(KEYED, NAV.length)) {
+  const nav = shownNav();
+  if (Number.isInteger(n) && n >= 1 && n <= Math.min(KEYED, nav.length)) {
     e.preventDefault();
-    location.hash = `#/${NAV[n - 1].id}`;
+    location.hash = `#/${nav[n - 1].id}`;
   }
 });
 
@@ -1455,12 +1501,14 @@ window.launchQueue?.setConsumer((params) => {
 
 provideShell({
   version: VERSION,
-  pages: NAV.map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })),
+  allPages: NAV.map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })),
   openAppearance: openPicker,
   latestVersion: fetchLatestVersion,
   whatsNew: () => openWhatsNew({ current: VERSION }),
   storageState: () => storageState,
 });
+// The pages kept, read fresh each time (a page ticked or unticked in What's inside counts at once)
+Object.defineProperty(shellApi, 'pages', { get: () => shownNav().map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })), enumerable: true, configurable: true });
 
 if (isStandalone()) markInstalled(true);
 startSync();

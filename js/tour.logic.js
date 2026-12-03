@@ -22,10 +22,18 @@ export const WELCOME_CHOICES = Object.freeze(
  * The three choices as the welcome shows them: the quick one counts its steps for this device (10
  * once a look was picked in the welcome, which leaves out its "Pick a look" step).
  */
-export function welcomeChoices({ lookPicked = false } = {}) {
-  const n = tourSteps('quick', { lookPicked }).length;
-  return WELCOME_CHOICES.map((c) => (c.id === 'quick' ? { ...c, text: c.text.replace(/\d+ short steps/, `${n} short steps`) } : c));
+export function welcomeChoices({ lookPicked = false, hidden = [] } = {}) {
+  const n = tourSteps('quick', { lookPicked, hidden }).length;
+  // One of its pages unticked in What's inside: it no longer names them all
+  const fewer = (Array.isArray(hidden) ? hidden : []).some((id) => QUICK_PAGES.includes(id));
+  return WELCOME_CHOICES.map((c) => {
+    if (c.id !== 'quick') return c;
+    return { ...c, text: fewer ? `Your first steps on the pages you kept: ${n} short steps, 3 minutes.` : c.text.replace(/\d+ short steps/, `${n} short steps`) };
+  });
 }
+
+// The pages the quick tour's words name ("Your first tasks, habits, note and event")
+const QUICK_PAGES = Object.freeze(['tasks', 'habits', 'notes', 'calendar']);
 
 /* ---- Steps ----
    A step: { id, chapter, page, target, title, text, missingText, only, ifMissing, picker, tryIt,
@@ -41,6 +49,7 @@ export function welcomeChoices({ lookPicked = false } = {}) {
      screen (the bubble is then centred). {search} and {undo} become ⌘K / Ctrl K, ⌘Z / Ctrl Z.
    - only: 'phone' | 'wide': the step is left out on the other kind of screen.
    - unlessLook: left out once a look was picked in the welcome (settings.lookPicked).
+   - needs: a page the step can't do without, though it happens on another (left out with it).
    - ifMissing: 'centre' (the default: centred, without a pointer) or 'skip' (left out).
    - picker: the tab picker (js/welcome.js tabPicker) goes in the bubble.
    - tryIt: a field the bubble's "Try it" puts the cursor in.
@@ -174,6 +183,7 @@ const QUICK = [
     id: 'task',
     chapter: 'start',
     page: 'home',
+    needs: 'tasks',
     title: 'Add two tasks',
     target: '.hm-add',
     tryIt: '.hm-add-input',
@@ -638,11 +648,15 @@ function targetsOf(step, phone, mac) {
  * { id, chapter, page, targets: [{ sel, title, text }], title, text, missingText, ifMissing,
  *   picker, tryIt, advanceOn, place }
  */
-export function tourSteps(kind, { phone = false, mac = true, lookPicked = false } = {}) {
+export function tourSteps(kind, { phone = false, mac = true, lookPicked = false, hidden = [] } = {}) {
   const list = LISTS[kind] ?? [];
+  const off = new Set(Array.isArray(hidden) ? hidden : []);
   return list
     .filter((s) => !s.only || s.only === (phone ? 'phone' : 'wide'))
     .filter((s) => !(s.unlessLook && lookPicked === true))
+    // A page unticked in What's inside (settings.hiddenPages): its steps are left out, and a step
+    // elsewhere that needs it (Home's To do needs Tasks)
+    .filter((s) => !off.has(s.page) && !off.has(s.needs))
     .map((s) => {
       const text = fillKeys(pick(s.text, phone), { mac });
       return Object.freeze({
