@@ -14,6 +14,7 @@ import { COLOR_KINDS, normalizeColorPrefs } from '../colors.logic.js';
 import { paletteEditor } from '../palette.js';
 import { shell } from '../shell.js';
 import { startTour, tutorialState, resetGuides } from '../tour.js';
+import { openShowcase } from '../showcase.js';
 import { SITE_URL } from '../origin.js';
 import { syncConfig, syncStatus, onSyncStatus, disconnect } from '../sync.js';
 import { openSyncPanel, syncLabel } from '../sync.panel.js';
@@ -844,8 +845,8 @@ function mount(root) {
 
   // The tutorials (js/tour.js): the quick one, the full one, or the full one from where it was
   // left on this device (Continue, or Start over). The tab bar's pages are also in More → Edit tabs.
-  const TOUR_HINT = 'A guided tour that points at the real buttons while you add your first tasks, habits, a note and an event. Quick: about 3 minutes. Full: the main pages, about 10 minutes. Page guides: Training, Finance, Recovery, Health, Diary and Calories explain themselves the first time you open them.';
-  const tourRow = row({ key: 'tutorial', title: 'Tutorial', hint: TOUR_HINT, control: [], keywords: 'tour guide help onboarding walkthrough learn' });
+  const TOUR_HINT = 'A guided tour that points at the real buttons while you add your first tasks, habits, a note and an event. Quick: about 3 minutes. Full: the main pages, about 10 minutes. Page guides: Training, Finance, Recovery, Health, Diary and Calories explain themselves the first time you open them. What’s inside: every page as a card with a small moving picture.';
+  const tourRow = row({ key: 'tutorial', title: 'Tutorial', hint: TOUR_HINT, control: [], keywords: 'tour guide help onboarding walkthrough learn features inside cards pictures what can it do' });
   // Two or three buttons: under the words, as the color swatches are
   tourRow.el.classList.add('st-row--wide');
   const tourControl = tourRow.el.querySelector('.st-row-control');
@@ -867,6 +868,7 @@ function mount(root) {
       return el;
     };
     tourControl.replaceChildren(
+      btn('What’s inside', 'inside', () => openShowcase(), { iconName: 'sparkles', name: 'What’s inside: every page as a card with a small picture' }),
       btn('Quick tutorial', 'quick', () => startTour('quick'), { iconName: 'wl-quick' }),
       ...(full
         ? [

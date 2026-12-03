@@ -25,6 +25,25 @@
 
 export const CHANGES = Object.freeze([
   {
+    version: 'v0.53',
+    date: '2026-12-03',
+    title: 'See what’s inside, with moving pictures',
+    notes: [
+      'The first time you open LIFE/OS, you now see a card for every page, each with a small moving picture.',
+      'The picture shows what the page is for. In Finance a coin pays a subscription. In Training a barbell goes up while the reps count up.',
+      'Already using LIFE/OS? Find the cards in Settings → About → Tutorial → What’s inside.',
+    ],
+    example: 'You send LIFE/OS to a friend. They swipe through twelve cards and see right away that it does workouts, money, habits and more.',
+    art: {
+      alt: 'A card called Training that shows 8 reps and 42.5 kilos, with a bar that fills up and a short line under it.',
+      lines: [
+        [{ tag: 'Training', solid: true }, { text: '8 reps' }, { arrow: true }, { text: '42.5 kg' }],
+        [{ bar: 80 }],
+        [{ text: 'Log your sets and watch the numbers go up.', dim: true }],
+      ],
+    },
+  },
+  {
     version: 'v0.52',
     date: '2026-12-02',
     title: 'Routines no longer sit on top of each other',

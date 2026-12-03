@@ -1,6 +1,6 @@
-// LIFE/OS — the first run: the pure parts of the welcome sheet (js/welcome.js). Its three steps
-// (Pick your look, Your formats, then the three ways in), the step it opens on, what "Use this
-// look" and the formats save, the
+// LIFE/OS — the first run: the pure parts of the welcome sheet (js/welcome.js). Its four steps
+// (What's inside, Pick your look, Your formats, then the three ways in), the step it opens on, what
+// "Use this look" and the formats save, the
 // look picker's demo (fake data, never yours) and which card of the carousel is in the middle.
 // No DOM: tested in tools/tests/welcome.test.js. The demo is drawn by js/appearance.js (buildDemo).
 
@@ -10,19 +10,25 @@ import { DATE_FORMAT_CHOICES, UNIT_CHOICES, normalizeDateFormat, normalizeUnits,
 /* ---- The steps ---- */
 
 /**
- * The welcome's three steps, in order: the looks, your formats (date format and units), then No
- * tutorial / Quick tutorial / Tutorial.
+ * The welcome's four steps, in order: what's inside (a card a page, js/showcase.js), the looks,
+ * your formats (date format and units), then No tutorial / Quick tutorial / Tutorial.
  */
-export const WELCOME_STEPS = Object.freeze(['look', 'formats', 'choice']);
+export const WELCOME_STEPS = Object.freeze(['features', 'look', 'formats', 'choice']);
 
 /**
- * The step the welcome opens on: the looks, unless a look was picked there already (the window
- * closed on a later step, so the sheet shows again): then the formats, or once those were saved
- * (formatsPicked) the three ways in; Back goes the other way.
+ * The step the welcome opens on: what's inside, unless that was seen there already (the window
+ * closed on a later step, so the sheet shows again): then the looks, or once a look was picked
+ * the formats, or once those were saved (formatsPicked) the three ways in; Back goes the other way.
  */
-export function welcomeStart({ lookPicked = false, formatsPicked = false } = {}) {
+export function welcomeStart({ featuresSeen = false, lookPicked = false, formatsPicked = false } = {}) {
+  if (featuresSeen !== true) return 'features';
   if (lookPicked !== true) return 'look';
   return formatsPicked === true ? 'choice' : 'formats';
+}
+
+/** What Next on the first step saves (this device only): the cards were seen. */
+export function featuresPatch() {
+  return { featuresSeen: true };
 }
 
 /** The step after `step` (null after the last) and the one before it (null before the first). */

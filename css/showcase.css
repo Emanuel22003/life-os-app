@@ -1,0 +1,259 @@
+/* ==========================================================================
+   LIFE/OS — "What's inside" (js/showcase.js): one card a page, a small moving picture over the
+   page's name and a short line. The welcome's first step and Settings → Tutorial → What's inside.
+   A grid on a computer; on a phone one row you swipe, a card at a time, the next one peeking in.
+   The pictures (js/showcase.art.js) are SVG that take their colors and type from the template in
+   use: f-… fills, s-… lines, t-… text. What moves is set from js (showcase.logic.js), not here.
+   Linked before the templates, so they can restyle it.
+   ========================================================================== */
+
+.modal.welcome-sheet.is-features,
+.modal.sc-modal {
+  width: min(1040px, 100%);
+}
+
+.sc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.sc-lead {
+  margin: 0;
+}
+
+.sc-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+}
+
+.sc-track:focus-visible {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 4px;
+}
+
+.sc-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.sc-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.sc-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sc-ib {
+  flex: none;
+}
+
+.sc-line {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+/* The dots and "3 of 12": only where the cards are a row (a phone) */
+.sc-where {
+  display: none;
+}
+
+/* ---- The picture ---- */
+
+.sc-art {
+  --sc-ink: var(--text);
+  --sc-dim: color-mix(in srgb, var(--text) 34%, transparent);
+  --sc-soft: color-mix(in srgb, var(--text) 6%, transparent);
+  --sc-edge: color-mix(in srgb, var(--text) 24%, transparent);
+  --sc-acc: var(--accent);
+  --sc-inv: var(--accent-ink);
+  border-bottom: var(--border-w) solid var(--line);
+  background: var(--surface-2);
+}
+
+.sc-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sc-art .t {
+  fill: var(--sc-ink);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.sc-art .t-b {
+  font-weight: 600;
+}
+
+.sc-art .t-mid {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sc-art .t-big {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sc-art .t-sm {
+  font-size: 9px;
+}
+
+.sc-art .t-dim {
+  fill: var(--text-3);
+}
+
+.sc-art .t-inv {
+  fill: var(--sc-inv);
+  font-weight: 700;
+}
+
+.sc-art .f-ink {
+  fill: var(--sc-ink);
+}
+
+.sc-art .f-dim {
+  fill: var(--sc-dim);
+}
+
+.sc-art .f-acc {
+  fill: var(--sc-acc);
+}
+
+.sc-art .f-inv {
+  fill: var(--sc-inv);
+}
+
+.sc-art .f-card {
+  fill: var(--sc-soft);
+  stroke: var(--sc-edge);
+  stroke-width: 1;
+}
+
+.sc-art :is(.s-ink, .s-dim, .s-acc, .s-inv) {
+  fill: none;
+  stroke-width: var(--w, 2);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sc-art .s-ink {
+  stroke: var(--sc-ink);
+}
+
+.sc-art .s-dim {
+  stroke: var(--sc-edge);
+}
+
+.sc-art .s-acc {
+  stroke: var(--sc-acc);
+}
+
+.sc-art .s-inv {
+  stroke: var(--sc-inv);
+}
+
+/* A line that draws itself (its path is 100 long) */
+.sc-art .dr {
+  stroke-dasharray: 100;
+}
+
+/* Where a part grows or pops from: its middle, its foot, its left, a bottom corner */
+.sc-art :is(.pv, .pb, .pl, .po-br, .po-bl) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sc-art .pb {
+  transform-origin: 50% 100%;
+}
+
+.sc-art .pl {
+  transform-origin: 0 50%;
+}
+
+.sc-art .po-br {
+  transform-origin: 100% 100%;
+}
+
+.sc-art .po-bl {
+  transform-origin: 0 100%;
+}
+
+/* ---- A phone: one row, a card at a time, its neighbours peeking in ---- */
+@media (max-width: 640px) {
+  /* (inside the dialog's own padding, which the templates set: the row ends where the words do) */
+  .sc-track {
+    grid-template-columns: none;
+    grid-auto-columns: 84%;
+    grid-auto-flow: column;
+    padding: 2px 8%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 8%;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    border-radius: 0;
+  }
+
+  .sc-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sc-track:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .sc-card {
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+
+  .sc-where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  /* Twelve dots in a phone's width: closer together than the looks' eight */
+  .sc-where .wl-dot {
+    width: 14px;
+  }
+
+  .sc-where .wl-dot.is-on::before {
+    width: 12px;
+  }
+}

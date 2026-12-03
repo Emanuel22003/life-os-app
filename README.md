@@ -6,16 +6,18 @@ finance and more. Free, no account, no ads. What you enter stays on your device.
 **Open it: <https://emanuel22003.github.io/life-os-app/>** (on a phone, add it to the Home Screen; on a computer, install it from the address bar).
 
 > [!NOTE]
-> **Latest update: v0.52 · 2 December 2026**\
-> Routines no longer sit on top of each other
+> **Latest update: v0.53 · 3 December 2026**\
+> See what’s inside, with moving pictures
 >
-> - On a phone, in the Minimal look, the names of the first two routines were written on top of each other. That is fixed.
-> - In that look your routines are now a tidy list, one under the other, each with its own Start button.
+> - The first time you open LIFE/OS, you now see a card for every page, each with a small moving picture.
+> - The picture shows what the page is for. In Finance a coin pays a subscription. In Training a barbell goes up while the reps count up.
+> - Already using LIFE/OS? Find the cards in Settings → About → Tutorial → What’s inside.
 >
-> *For example:* You have a Monday, a Tuesday and a Wednesday routine. Before, Monday and Tuesday were mashed into one unreadable line. Now you see three clear lines.
+> *For example:* You send LIFE/OS to a friend. They swipe through twelve cards and see right away that it does workouts, money, habits and more.
 
 **Recent updates**
 
+- **v0.52** · 2 December 2026 · Routines no longer sit on top of each other: On a phone, in the Minimal look, the names of the first two routines were written on top of each other. That is fixed. In that look your routines are now a tidy list, one under the other, each with its own Start button.
 - **v0.51** · 2 December 2026 · Update notes that open by themselves: After an update, a box opens by itself and tells you what is new. You don’t have to press anything. Every update now comes with an example and a small picture, so it is easy to get. You can read them all again in Settings → About → Version → What’s new.
 - **v0.50** · 2 December 2026 · See what changed in an update: LIFE/OS can now tell you what an update changed, like the patch notes in a game. The project’s page on GitHub starts with a box that shows the latest update.
 - **v0.49** · 2 December 2026 · Days left on things you owe: Every item in Finance → To pay back shows how many days you have left to pay. LIFE/OS reminds you 3 days before, 1 day before and on the day. If you still haven’t paid, it reminds you again. Press Paid on the reminder and the item is ticked off for you.

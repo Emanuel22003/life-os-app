@@ -1,5 +1,6 @@
 // LIFE/OS — the first run: the welcome sheet. The first time LIFE/OS opens on a device with
-// nothing saved, one sheet in three steps: "Pick your look" (the eight templates as live demos in
+// nothing saved, one sheet in four steps: "What's inside" (a card a page with a small moving
+// picture, js/showcase.js), "Pick your look" (the eight templates as live demos in
 // a carousel, light or dark), "Your formats" (date format and units, defaults day/month/year and
 // metric), then three ways in: No tutorial (straight in), Quick tutorial (about a
 // minute) or Tutorial (every page). app.js decides when (shell.js welcomeOnStart) and starts the
@@ -16,7 +17,8 @@ import { normalizeTabs, toggleTab, PAGE_INTROS } from './shell.js';
 import { welcomeChoices } from './tour.logic.js';
 import { SKINS, resolveTheme } from './skins.js';
 import { buildDemo, loadSkinFonts } from './appearance.js';
-import { welcomeStart, stepAfter, stepBefore, formatChoices, formatsPatch, demoMode, lookPatch, nearestCard, cardForKey, cardsNear, positionText, startCard } from './welcome.logic.js';
+import { featureShowcase } from './showcase.js';
+import { welcomeStart, stepAfter, stepBefore, featuresPatch, formatChoices, formatsPatch, demoMode, lookPatch, nearestCard, cardForKey, cardsNear, positionText, startCard } from './welcome.logic.js';
 
 // The three ways in: straight in (an arrow), quick (a stopwatch), the whole tour (a map)
 registerIcon('wl-go', '<path d="M4 12h15M13 6l6 6-6 6"/>');
@@ -31,10 +33,11 @@ const wideQuery = matchMedia('(min-width: 641px)');
 const prefersLight = matchMedia('(prefers-color-scheme: light)');
 
 /**
- * Open the welcome sheet. First "Pick your look" (lookPicker below): Use this look applies the
+ * Open the welcome sheet. First "What's inside" (js/showcase.js: every page as a card, Next goes
+ * on). Then "Pick your look" (lookPicker below): Use this look applies the
  * template and its mode (settings, via the app's own appearance path) and goes on; Skip keeps the
  * look as it is. Then the three big choices, each with a line on what you get and how long it
- * takes, with Back to the looks. Picking one closes the sheet; Esc and ✕ (on either step) are No
+ * takes, with Back to the looks. Picking one closes the sheet; Esc and ✕ (on any step) are No
  * tutorial and keep the look in use. Either way settings.welcomed is set. A look picked earlier
  * (the window closed on the second step) opens it on the choices.
  * onChoose({ choice: 'none' | 'quick' | 'full', keyboard }) after it has closed (keyboard: it was
@@ -42,7 +45,7 @@ const prefersLight = matchMedia('(prefers-color-scheme: light)');
  */
 export function openWelcome({ onChoose } = {}) {
   let choice = 'none';
-  let step = welcomeStart({ lookPicked: settings.get().lookPicked, formatsPicked: settings.get().formatsPicked });
+  let step = welcomeStart({ featuresSeen: settings.get().featuresSeen, lookPicked: settings.get().lookPicked, formatsPicked: settings.get().formatsPicked });
   let m = null;
   const leadId = `wl-${uid()}`;
 
@@ -135,7 +138,12 @@ export function openWelcome({ onChoose } = {}) {
     choiceGroup('Units', fmt.units, pickedUnits, (v) => (pickedUnits = v)),
   );
 
-  /* ---- Step 1: the looks (built the first time it shows) ---- */
+  /* ---- Step 1: what's inside, a card a page (built the first time it shows) ---- */
+
+  let inside = null;
+  const featuresPanel = h('div', { class: 'wl-step wl-step--features' });
+
+  /* ---- Step 2: the looks (built the first time it shows) ---- */
 
   let looks = null;
   const lookPanel = h('div', { class: 'wl-step wl-step--look' });
@@ -158,14 +166,20 @@ export function openWelcome({ onChoose } = {}) {
     },
     'Use this look',
   );
-  const backBtn = h('button', { type: 'button', class: 'btn btn--ghost wl-back', onClick: () => show(stepBefore(step) ?? 'look') }, icon('chevron-left', { size: 16 }), h('span', null, 'Back'));
-  // Your formats: Next saves them (an unanswered sheet keeps the defaults, day/month/year and metric)
+  const backBtn = h('button', { type: 'button', class: 'btn btn--ghost wl-back', onClick: () => show(stepBefore(step) ?? 'features') }, icon('chevron-left', { size: 16 }), h('span', null, 'Back'));
+  // What's inside: Next goes on to the looks. Your formats: Next saves them (an unanswered sheet
+  // keeps the defaults, day/month/year and metric)
   const nextBtn = h(
     'button',
     {
       type: 'button',
       class: 'btn btn--primary wl-next',
       onClick: () => {
+        if (step === 'features') {
+          settings.update(featuresPatch());
+          show(stepAfter('features'));
+          return;
+        }
         settings.update(formatsPatch(pickedDate, pickedUnits));
         show(stepAfter('formats'));
       },
@@ -179,39 +193,49 @@ export function openWelcome({ onChoose } = {}) {
   function show(next, { focus = true } = {}) {
     step = next;
     const isLook = next === 'look';
+    const isFeatures = next === 'features';
+    if (isFeatures && !inside) {
+      inside = featureShowcase();
+      featuresPanel.append(inside.el);
+    }
     if (isLook && !looks) {
       looks = lookPicker({ onUse: () => useBtn.click() });
       lookPanel.append(looks.el);
     }
-    title.textContent = isLook ? 'Pick your look' : next === 'formats' ? 'Your formats' : 'Welcome to LIFE/OS';
+    title.textContent = isFeatures ? 'What’s inside' : isLook ? 'Pick your look' : next === 'formats' ? 'Your formats' : 'Welcome to LIFE/OS';
+    featuresPanel.hidden = !isFeatures;
     lookPanel.hidden = !isLook;
     formatsPanel.hidden = next !== 'formats';
     choicePanel.hidden = next !== 'choice';
     skipBtn.hidden = useBtn.hidden = !isLook;
-    nextBtn.hidden = next !== 'formats';
-    backBtn.hidden = isLook;
+    nextBtn.hidden = next !== 'formats' && !isFeatures;
+    backBtn.hidden = isFeatures;
     m?.el.classList.toggle('is-look', isLook);
+    m?.el.classList.toggle('is-features', isFeatures);
     if (isLook && m) looks.reveal();
+    if (isFeatures && m) inside.reveal();
     if (focus && m) focusTarget().focus({ preventScroll: true });
   }
-  const focusTarget = () => (step === 'look' ? looks.card() : step === 'formats' ? formatsPanel.querySelector('[aria-pressed="true"]') : options[0]);
+  const focusTarget = () => (step === 'features' ? nextBtn : step === 'look' ? looks.card() : step === 'formats' ? formatsPanel.querySelector('[aria-pressed="true"]') : options[0]);
 
   show(step, { focus: false });
   m = openModal({
     title,
-    className: ['welcome-sheet', 'wl-choice', step === 'look' && 'is-look'].filter(Boolean).join(' '),
-    body: [lookPanel, formatsPanel, choicePanel],
+    className: ['welcome-sheet', 'wl-choice', step === 'look' && 'is-look', step === 'features' && 'is-features'].filter(Boolean).join(' '),
+    body: [featuresPanel, lookPanel, formatsPanel, choicePanel],
     footer: foot,
     initialFocus: focusTarget(),
     onClose: () => {
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onPointer, true);
       looks?.destroy();
+      inside?.destroy();
       if (settings.get().welcomed !== true) settings.update({ welcomed: true });
       onChoose?.({ choice, keyboard });
     },
   });
   if (step === 'look') looks.reveal();
+  if (step === 'features') inside.reveal();
   return m;
 }
 
