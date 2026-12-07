@@ -36,7 +36,7 @@ import { applyPalette } from './palette.js';
 import { applyColorPrefs } from './colors.js';
 import { openAppearance, loadSkinFonts } from './appearance.js';
 import { installContextMenu } from './contextmenu.js';
-import { LOCAL_ORIGIN, isRealCopy } from './origin.js';
+import { LOCAL_ORIGIN, isRealCopy, isSite } from './origin.js';
 import { startSync, syncStatus, onSyncStatus } from './sync.js';
 import { openSyncPanel, syncLabel } from './sync.panel.js';
 import { shell as shellApi, provideShell, normalizeTabs, toggleTab, moveTab, tabBarFit, TAB_FIT_W, TAB_MIN_W, welcomeOnStart, normalizeHidden } from './shell.js';
@@ -97,7 +97,7 @@ const MANIFEST = [
 const loaded = await Promise.allSettled(MANIFEST.map((m) => import(`./features/${m.id}.js`)));
 // Only a load with every module is worth keeping as the offline copy
 const allModulesLoaded = loaded.every((res) => res.status === 'fulfilled');
-const FEATURES = MANIFEST.map((m, i) => {
+const BUILT_IN = MANIFEST.map((m, i) => {
   const res = loaded[i];
   if (res.status === 'fulfilled' && res.value?.default?.mount) return { ...m, ...res.value.default };
   console.error(`[life-os] feature "${m.id}" failed to load`, res.reason ?? res.value);
@@ -114,6 +114,16 @@ const FEATURES = MANIFEST.map((m, i) => {
     },
   };
 });
+// Private pages: a folder beside the app (private/) that is never uploaded (.gitignore and
+// tools/deploy.sh refuse it), so it only exists on the computer that made it. private/pages.js
+// default-exports a list of pages (the feature contract above). The website never asks for it.
+const PRIVATE_PAGES = isSite
+  ? []
+  : await import('../private/pages.js').then(
+      (m) => (Array.isArray(m.default) ? m.default : []).filter((f) => f && typeof f.id === 'string' && typeof f.mount === 'function' && !MANIFEST.some((b) => b.id === f.id)).map((f) => ({ icon: 'circle', title: f.id, ...f, hidden: false, private: true })),
+      () => [],
+    );
+const FEATURES = [...BUILT_IN.filter((f) => !f.hidden), ...PRIVATE_PAGES, ...BUILT_IN.filter((f) => f.hidden)];
 // The modules: nav, phone tabs, number keys (the first nine) and start pages
 const NAV = FEATURES.filter((f) => !f.hidden);
 // The pages kept (What's inside): every page but the ones unticked there (settings.hiddenPages).
@@ -1501,7 +1511,8 @@ window.launchQueue?.setConsumer((params) => {
 
 provideShell({
   version: VERSION,
-  allPages: NAV.map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })),
+  // What's inside (its cards and ticks): the app's own pages, not the private ones
+  allPages: NAV.filter((f) => !f.private).map(({ id, title, icon: iconName }) => ({ id, title, icon: iconName })),
   openAppearance: openPicker,
   latestVersion: fetchLatestVersion,
   whatsNew: () => openWhatsNew({ current: VERSION }),
